@@ -20,7 +20,7 @@ Today this process stops, today we build our tools and today we have openStudio.
 
 openStudio is substantially a big pot of things but for the most part is WebApp that has its UI written in html and css, with a js script that changes the page and communicates with the C backend.
 
-The C backed is used to speak to the OS, talk to the audio drivers and make vst3s work with the program.
+The C backend is used to speak to the OS, talk to the audio drivers and make vst3s work with the program.
 Without it openStudio would just be a nice midi editor with LOTS, and i say, LOTS of useless interfaces.
 
 Im the only one working on it, so the development will inevitably be slow, but at least there will be a day in which any backup device could be used for making music with a good workflow.
