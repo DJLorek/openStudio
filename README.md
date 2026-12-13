@@ -1,6 +1,7 @@
 # openStudio
 
-<img width="640" height="361" alt="image" src="https://github.com/user-attachments/assets/9558774c-93ce-41fe-8876-7d99d3846314" />
+<img width="640" height="361" alt="image" src="https://github.com/user-attachments/assets/f3bf9e6c-98ca-44a7-82d6-53cdb483ae04" />
+
 <br>
 Hi! I'm DJ Lorek, an Italian Dance Music Producer and DJ.
 
