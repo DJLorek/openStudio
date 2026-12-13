@@ -1,6 +1,6 @@
 # openStudio
 
-Hi! I'm DJ Lorek, an Italian Dance Music Producer and DJs.
+Hi! I'm DJ Lorek, an Italian Dance Music Producer and DJ.
 
 As an experienced music producer it often had occurred to me that my main 
 computer had broke down, everyone had this experience at least once in a lifetime.
