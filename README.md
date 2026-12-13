@@ -3,15 +3,19 @@
 *openStudio does not provide anything, it doesnt provide sounds, it doesnt provide samples, it doesnt provide FX, it just gives you a minimal audio workstation in which YOU bring your tools.*
 
 <img width="640" height="361" alt="image" src="https://github.com/user-attachments/assets/f3bf9e6c-98ca-44a7-82d6-53cdb483ae04" />
-&nbsp
-Hi! I'm DJ Lorek, an Italian Dance Music Producer and DJ.
+
+
+Hi! 
+I'm DJ Lorek, an Italian Dance Music Producer and DJ.
 
 As an experienced music producer it often had occurred to me that my main 
-computer had broke down, everyone had this experience at least once in a lifetime.
+computer had broke down, leaving me without the option to make music with my main software.
+
+Maybe you lived it too...
 
 Maybe you had a backup device to use in these unpleasent situations and it occurred that the device had a Linux distro mounted on it.
 
-You'd spend countless hours in search for a decent DAW that could at least work as intended or that had a familiar workflow but you'd never find one.
+You'd spend countless hours in search for a decent DAW that, could at least work as intended or, had a familiar workflow, but you'd never find one.
 Today this process stops, today we build our tools and today we have openStudio.
 
 openStudio is substantially a big pot of things but for the most part is WebApp that has its UI written in html and css, with a js script that changes the page and communicates with the C backend.
