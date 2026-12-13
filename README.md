@@ -1,6 +1,6 @@
 # openStudio
 
-*openStudio does not provide anything, it doesnt provide sounds, it doesnt provide samples, it doesnt provide FX it just gives you a minimal audio workstation in which YOU bring your tools.*
+*openStudio does not provide anything, it doesnt provide sounds, it doesnt provide samples, it doesnt provide FX, it just gives you a minimal audio workstation in which YOU bring your tools.*
 
 <img width="640" height="361" alt="image" src="https://github.com/user-attachments/assets/f3bf9e6c-98ca-44a7-82d6-53cdb483ae04" />
 &nbsp
