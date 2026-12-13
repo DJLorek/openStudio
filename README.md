@@ -1,8 +1,9 @@
 # openStudio
 
-<img width="640" height="361" alt="image" src="https://github.com/user-attachments/assets/f3bf9e6c-98ca-44a7-82d6-53cdb483ae04" />
+*openStudio does not provide anything, it doesnt provide sounds, it doesnt provide samples, it doesnt provide FX it just gives you a minimal audio workstation in which YOU bring your tools.*
 
-<br>
+<img width="640" height="361" alt="image" src="https://github.com/user-attachments/assets/f3bf9e6c-98ca-44a7-82d6-53cdb483ae04" />
+&nbsp
 Hi! I'm DJ Lorek, an Italian Dance Music Producer and DJ.
 
 As an experienced music producer it often had occurred to me that my main 
@@ -20,4 +21,3 @@ Without it openStudio would just be a nice midi editor with LOTS, and i say, LOT
 
 Im the only one working on it, so the development will inevitably be slow, but at least there will be a day in which any backup device could be used for making music with a good workflow.
 
-openStudio does not provide anything, it doesnt provide sounds, it doesnt provide samples, it doesnt provide FX it just give you a minimal audio workstation in which YOU bring your tools.
