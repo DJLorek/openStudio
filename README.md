@@ -1,5 +1,8 @@
 # openStudio
 
+<img width="1280" height="723" alt="image" src="https://github.com/user-attachments/assets/9558774c-93ce-41fe-8876-7d99d3846314" />
+
+
 Hi! I'm DJ Lorek, an Italian Dance Music Producer and DJ.
 
 As an experienced music producer it often had occurred to me that my main 
