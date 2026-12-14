@@ -42,9 +42,9 @@ Important mention, the writing of this DAW is AI Assisted.
 <img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/22f958b0-3cdf-4290-9e78-626bf72b28c9" />
 
 ### VST3 Testing
-SurgeXT:
+
 <img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/8a9594ba-6f72-41e1-9c1b-62d30b1ff339" />
-Serum 2:
+
 <img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/bb20601f-7cc4-4c93-b439-a775626959c2" />
 
 
