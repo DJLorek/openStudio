@@ -68,3 +68,9 @@ It will be added soon
 I'm still studying C, gimme a break lmao
 
 
+# Reccomenden VST3s
+
+  - Serum 2
+  - ZL Equalizer 2
+  - SurgeXT
+  - SurgeFX
