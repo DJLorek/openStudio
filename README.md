@@ -45,7 +45,7 @@ Important mention, the writing of this DAW is AI Assisted.
 SurgeXT:
 <img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/8a9594ba-6f72-41e1-9c1b-62d30b1ff339" />
 Serum 2:
-<img width="1279" height="670" alt="image" src="https://github.com/user-attachments/assets/bb20601f-7cc4-4c93-b439-a775626959c2" />
+<img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/bb20601f-7cc4-4c93-b439-a775626959c2" />
 
 
 ### Internal Mixer
