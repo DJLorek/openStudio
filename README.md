@@ -9,7 +9,10 @@
 - webkit2gtk-4.1
 - miniaudio
 - vst3c
-- webview    
+- webview  
+- cmake (for compilation purposes)
+- cmake dependencies
+- DM Sans font (Google Fonts)
 
 ## About this project
 Hi! 
