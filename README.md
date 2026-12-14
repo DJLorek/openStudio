@@ -42,7 +42,11 @@ Important mention, the writing of this DAW is AI Assisted.
 <img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/22f958b0-3cdf-4290-9e78-626bf72b28c9" />
 
 ### VST3 Testing
+SurgeXT:
 <img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/8a9594ba-6f72-41e1-9c1b-62d30b1ff339" />
+Serum 2:
+<img width="1279" height="670" alt="image" src="https://github.com/user-attachments/assets/bb20601f-7cc4-4c93-b439-a775626959c2" />
+
 
 ### Internal Mixer
 <img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/c1d34256-b79b-4ce6-bb5b-4b7ffbd17c61" />
@@ -52,17 +56,15 @@ Important mention, the writing of this DAW is AI Assisted.
 1) Internal Window Manager: openStudio has been using a internal window manager (js + HTML + css) since i've opened this repository however, while this probably simplifies ui and backend communication, it slows down the software a bit too much.
 I'll probably switch to the more standard and stable option which is using x11 or Wayland.
 
-2) Serum2 Linux Beta Doesn't Work:
-I'm currently searching for a fix, having it would basically give you all you need in music production
 
-3) Name Conflict:
+2) Name Conflict:
 I've come to the realization that this name is currently being used for another project so i'll probably change it whenever I come up with a better one
 
-4) Exporting Tracks:
+3) Exporting Tracks:
 openStudio still hasn't an export feature,
 It will be added soon
 
-5) Poor Code Organization:
+4) Poor Code Organization:
 I'm still studying C, gimme a break lmao
 
 
