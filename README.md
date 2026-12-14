@@ -39,8 +39,10 @@ Important mention, the writing of this DAW is AI Assisted.
 
 # Known Issues
 
-openStudio has been using a internal window manager since i've opened this repository however while this probably simplifies UI and Backend communication it slows the program down too much so i'll probably switch to the more standard and stable option which is using x11 or Wayland window managers.
+1) openStudio has been using a internal window manager since i've opened this repository however while this probably simplifies UI and Backend communication it slows the program down too much so I'll probably switch to the more standard and stable option which is using x11 or Wayland window managers.
 
+2) Serum2 Linux Beta Doesn't Work
+   I'm currently searching for a fix, having it would basically give you all you need in music production
 
 
 
