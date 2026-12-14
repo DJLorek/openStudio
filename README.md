@@ -7,7 +7,9 @@
 ## Dependencies
 
 - webkit2gtk-4.1
-
+- miniaudio
+- vst3c
+- webview    
 
 ## About this project
 Hi! 
