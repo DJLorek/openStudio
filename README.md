@@ -4,7 +4,7 @@
 
 <img width="640" height="362" alt="image" src="https://github.com/user-attachments/assets/b93e5f18-3f26-47c7-a6e7-8888b98f296a" />
 
-##Dependencies
+## Dependencies
 
 - webkit2gtk-4.1
 
