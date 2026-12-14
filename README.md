@@ -45,5 +45,7 @@ I'll probably switch to the more standard and stable option which is using x11 o
 2) Serum2 Linux Beta Doesn't Work
    I'm currently searching for a fix, having it would basically give you all you need in music production
 
+3) I've come to the realization that this name is currently being used for another project so i'll probably change it whenever I come up with a better one
+
 
 
