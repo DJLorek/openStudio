@@ -2,7 +2,8 @@
 
 *openStudio does not provide anything, it doesnt provide sounds, it doesnt provide samples, it doesnt provide FX, it just gives you a minimal audio workstation in which YOU bring your tools.*
 
-<img width="640" height="361" alt="image" src="https://github.com/user-attachments/assets/f3bf9e6c-98ca-44a7-82d6-53cdb483ae04" />
+<img width="640" height="362" alt="image" src="https://github.com/user-attachments/assets/b93e5f18-3f26-47c7-a6e7-8888b98f296a" />
+
 
 
 Hi! 
