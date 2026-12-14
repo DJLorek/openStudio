@@ -64,7 +64,7 @@ I've come to the realization that this name is currently being used for another 
 I'm still studying C, gimme a break lmao
 
 
-# Reccomenden VST3s
+# Reccomended VST3s
 
   - Serum 2
   - ZL Equalizer 2
