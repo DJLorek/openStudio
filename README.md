@@ -52,12 +52,14 @@ Important mention, the writing of this DAW is AI Assisted.
 1) openStudio has been using a internal window manager since i've opened this repository however while this probably simplifies UI and Backend communication it slows the program down too much.
 I'll probably switch to the more standard and stable option which is using x11 or Wayland window managers.
 
-2) Serum2 Linux Beta Doesn't Work
+2) Serum2 Linux Beta Doesn't Work:
    I'm currently searching for a fix, having it would basically give you all you need in music production
 
-3) I've come to the realization that this name is currently being used for another project so i'll probably change it whenever I come up with a better one
+3) Name Conflict:
+I've come to the realization that this name is currently being used for another project so i'll probably change it whenever I come up with a better one
 
-4) openStudio still hasn't an export feature,
+4) Exporting Tracks:
+openStudio still hasn't an export feature,
 It will be added soon
 
 
