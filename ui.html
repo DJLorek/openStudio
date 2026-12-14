@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>openStudio.webview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    * { cursor: default; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background-color: rgb(22, 19, 19);
+      display: flex;
+      flex-direction: column;
+      font-family: 'DM Sans', sans-serif;
+      overflow: hidden;
+    }
+
+    .tool_bar {
+      z-index: 100;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      padding: 10px 24px;
+      gap: 14px;
+      background-color: rgb(22, 19, 19);
+      min-height: 6vh;
+      font-family: 'DM Sans', sans-serif;
+      color: white;
+      font-size: 190%;
+    }
+
+    .tb-btn, .tb-select {
+      background-color: #1f1f20;
+      color: #fff;
+      border: 1px solid #1f1f20;
+      border-radius: 6px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background-color .15s, border-color .15s;
+    }
+    .tb-btn *, .tb-select * { cursor: pointer; }
+    .tb-btn:hover, .tb-select:hover { background-color: #2a2a2d; border-color: #2a2a2d; }
+    .tb-btn.on { background-color: #323237; border-color: rgba(255,255,255,.35); }
+    .tb-select { max-width: 150px; }
+    .tb-group { display: inline-flex; align-items: center; gap: 4px; }
+    .time-disp {
+      font-size: 14px; font-weight: 600; color: #e4e4e7; min-width: 78px;
+      font-variant-numeric: tabular-nums; text-align: center;
+      background: #1f1f20; border-radius: 6px; padding: 6px 8px;
+    }
+
+    .main {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      margin: 0 8px 8px;
+      background-color: #1f1f20;
+      border-radius: 1vw;
+      overflow: hidden;
+    }
+
+    .tool-buttons {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      background-color: #1f1f20;
+      border-radius: 0.2vw;
+      max-height: 5vh;
+      min-width: 5vw;
+    }
+    .tool-buttons p { margin: 0; }
+
+    .piano-roll, .seq, .mixer {
+      cursor: pointer;
+      display: inline-block;
+      font-size: 80%;
+      transition: transform 0.3s ease, color .2s;
+      color: #a1a1aa;
+    }
+    .seq, .mixer { margin-left: 1vw; }
+    .piano-roll:hover, .mixer:hover { transform: scale(1.2); }
+    .seq:hover { transform: scale(1.1); }
+    .piano-roll.on, .seq.on, .mixer.on, .piano-roll.on *, .seq.on *, .mixer.on * { color: #fff; }
+    .piano-roll *, .seq *, .mixer * { cursor: pointer; }
+
+    .play-stop:hover { transform: scale(1.2); cursor: pointer; }
+    .play-stop {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      font-size: 24px;
+      color: rgb(70, 255, 132);
+      transition: transform 0.3s ease;
+    }
+    .stop-icon { display: none; color: rgb(255, 1, 1); }
+    #toggle:checked + .play-stop .play-icon { display: none; }
+    #toggle:checked + .play-stop .stop-icon { display: inline-block; }
+
+    .bpm-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      background-color: #1f1f20;
+      border: 1px solid #1f1f20;
+      border-radius: 6px;
+      font-family: 'DM Sans', sans-serif;
+      color: #fff;
+      cursor: ew-resize;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+    .bpm-box:focus-within { border-color: #252527; background-color: #252527; }
+    .bpm-label {
+      font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+      text-transform: uppercase; color: white; cursor: ew-resize;
+    }
+    .bpm-value {
+      width: 56px; padding: 0; border: none; background: transparent; color: #f9fafb;
+      font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+      text-align: right; cursor: text;
+    }
+
+    /* ---------- Floating windows (rack, piano roll, mixer) ---------- */
+    .studio-window {
+      position: absolute;
+      overflow: hidden;
+      max-width: calc(100% - 8px);
+      max-height: calc(100% - 8px);
+      border-radius: 0.5vw;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+    }
+    .studio-window iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+    .studio-window.dragging iframe { pointer-events: none; }
+    .studio-window.maximized {
+      position: fixed !important;
+      left: 0 !important; right: 0 !important; bottom: 0 !important;
+      top: var(--toolbar-h, 70px) !important;
+      width: auto !important; height: auto !important;
+      z-index: 50 !important;
+      border-radius: 0;
+    }
+    .studio-window.maximized iframe { height: 100% !important; }
+
+    /* ---------- Playlist (built into main, NOT a window) ---------- */
+    .playlist {
+      position: absolute; inset: 0;
+      display: flex;
+      color: #e4e4e7;
+      background: #141415;
+      font-size: 12px;
+    }
+    .pl-side {
+      width: 190px; flex-shrink: 0;
+      display: flex; flex-direction: column;
+      background: #19191b;
+      border-right: 1px solid rgba(255,255,255,.08);
+    }
+    .pl-tabs { display: flex; flex-shrink: 0; }
+    .pl-tabs button {
+      flex: 1; padding: 9px 6px; border: 0; background: #19191b; color: #9ca3af;
+      font-family: inherit; font-size: 12px; font-weight: 600;
+      border-bottom: 2px solid transparent; cursor: pointer;
+    }
+    .pl-tabs button.on { color: #fff; border-bottom-color: #84cc16; background: #1f1f20; }
+    .pl-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 3px; }
+    .pl-item {
+      display: flex; align-items: center; gap: 7px; padding: 6px 8px;
+      background: #1f1f20; border: 1px solid rgba(255,255,255,.06); border-radius: 4px; cursor: pointer;
+    }
+    .pl-item * { cursor: pointer; }
+    .pl-item:hover { background: #262629; }
+    .pl-item.cur { border-color: rgba(255,255,255,.28); }
+    .pl-item.brush { background: #2b2b30; border-color: #84cc16; }
+    .pl-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+    .pl-item .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .pl-item .sub { color: #9ca3af; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+    .pl-item .del { border: 0; background: transparent; color: #71717a; padding: 0 2px; }
+    .pl-item .del:hover { color: #f87171; }
+    .pl-empty { color: #71717a; padding: 12px 8px; line-height: 1.5; }
+    .pl-side-foot { display: flex; gap: 6px; padding: 6px; border-top: 1px solid rgba(255,255,255,.08); flex-shrink: 0; }
+    .pl-btn {
+      background: #262629; color: #e4e4e7; border: 1px solid rgba(255,255,255,.1); border-radius: 4px;
+      padding: 5px 9px; font-family: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .pl-btn * { cursor: pointer; }
+    .pl-btn:hover { background: #323237; }
+    .pl-side-foot .pl-btn { flex: 1; justify-content: center; }
+
+    .pl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .pl-toolbar {
+      display: flex; align-items: center; gap: 10px; padding: 6px 10px; flex-shrink: 0;
+      background: #1f1f20; border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .pl-title { font-weight: 700; display: flex; align-items: center; gap: 7px; }
+    .pl-brush { color: #9ca3af; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pl-brush b { color: #fff; }
+    .pl-sel {
+      background: #262629; color: #e4e4e7; border: 1px solid rgba(255,255,255,.1); border-radius: 4px;
+      padding: 4px 6px; font-family: inherit; font-size: 11.5px; cursor: pointer;
+    }
+    .pl-top { display: flex; flex-shrink: 0; height: 28px; }
+    .pl-corner { width: 92px; flex-shrink: 0; background: #1f1f20; border-right: 1px solid rgba(255,255,255,.08); border-bottom: 1px solid rgba(255,255,255,.08); }
+    .pl-ruler-wrap { flex: 1; min-width: 0; overflow: hidden; position: relative; background: #1f1f20; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .pl-ruler { position: relative; height: 28px; cursor: pointer; }
+    .pl-ruler .bar { position: absolute; top: 0; bottom: 0; padding: 7px 0 0 5px; font-size: 11px; font-weight: 600; color: #9ca3af; border-left: 1px solid rgba(255,255,255,.22); font-variant-numeric: tabular-nums; pointer-events: none; }
+    .pl-startmark { position: absolute; top: 0; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 9px solid #84cc16; transform: translateX(-6px); pointer-events: none; }
+    .pl-body { flex: 1; min-height: 0; display: flex; }
+    .pl-heads-wrap { width: 92px; flex-shrink: 0; overflow: hidden; background: #1f1f20; border-right: 1px solid rgba(255,255,255,.08); }
+    .pl-heads { position: relative; }
+    .pl-head {
+      border-bottom: 1px solid rgba(0,0,0,.5); padding: 8px; font-weight: 600; color: #a1a1aa;
+      display: flex; align-items: flex-start; justify-content: space-between;
+    }
+    .pl-scroll { flex: 1; min-width: 0; overflow: auto; position: relative; background: #19191b; }
+    .pl-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+    .pl-scroll::-webkit-scrollbar-track { background: #141415; }
+    .pl-scroll::-webkit-scrollbar-thumb { background: #2e2e32; border: 2px solid #141415; }
+    .pl-grid { position: relative; }
+    .pl-grid.dropping { outline: 2px dashed rgba(132,204,22,.6); outline-offset: -3px; }
+    .pl-playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: #84cc16; pointer-events: none; z-index: 8; display: none; box-shadow: 0 0 8px rgba(132,204,22,.6); }
+    .pl-startline { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(132,204,22,.45); pointer-events: none; z-index: 7; }
+
+    .pl-clip {
+      position: absolute; overflow: hidden; border-radius: 4px;
+      background: color-mix(in srgb, var(--c) 28%, #121214);
+      border: 1px solid color-mix(in srgb, var(--c) 80%, #fff);
+      z-index: 3; touch-action: none;
+    }
+    .pl-clip:hover { filter: brightness(1.15); }
+    .pl-grid.erasing, .pl-grid.erasing * { cursor: not-allowed !important; }
+    .pl-clip.moving { opacity: .85; z-index: 6; }
+    .pl-clip-head {
+      height: 15px; padding: 1px 6px; font-size: 10.5px; font-weight: 700; color: #0b0b0c;
+      background: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+    }
+    .pl-clip-cv { position: absolute; left: 0; top: 15px; display: block; pointer-events: none; }
+    .pl-clip-rs { position: absolute; right: 0; top: 0; bottom: 0; width: 7px; cursor: ew-resize !important; z-index: 2; }
+    .pl-clip-rs:hover { background: rgba(255,255,255,.35); }
+  </style>
+</head>
+
+<body>
+  <header class="tool_bar">
+    <bold>openStudio</bold>
+
+    <div class="bpm-box">
+      <label for="bpm-input" class="bpm-label">BPM</label>
+      <input id="bpm-input" class="bpm-value" type="text" inputmode="decimal" value="128.00" aria-label="BPM">
+    </div>
+
+    <div class="player">
+      <input type="checkbox" id="toggle" hidden>
+      <label for="toggle" class="play-stop" title="Play / Stop (Space)">
+        <i class="bi bi-file-play play-icon"></i>
+        <i class="bi bi-stop-fill stop-icon"></i>
+      </label>
+    </div>
+
+    <button type="button" class="tb-btn" id="mode-btn" title="Mode: plays the selected pattern (PAT) or the playlist (SONG)">PAT</button>
+    <div class="time-disp" id="time-disp" title="Bar : beat : step">1:1:1</div>
+
+    <div class="tb-group" title="Selected pattern">
+      <select class="tb-select" id="pat-select" aria-label="Pattern"></select>
+      <button type="button" class="tb-btn" id="pat-add" title="New pattern" aria-label="New pattern"><i class="bi bi-plus-lg"></i></button>
+    </div>
+
+    <div class="tool-buttons">
+      <p></p>
+      <p class="piano-roll" id="piano-roll" title="Piano Roll"><i class="bi bi-music-note-list"></i></p>
+      <p class="mixer" id="mixer" title="Mixer"><i class="bi bi-sliders mixer"></i></p>
+      <p class="seq" id="seq" title="Channel Rack"><i class="bi bi-ui-radios-grid seq"></i></p>
+      <p></p>
+    </div>
+  </header>
+
+  <div class="main" id="main">
+    <section class="playlist" id="playlist" aria-label="Playlist">
+      <aside class="pl-side">
+        <div class="pl-tabs">
+          <button type="button" data-tab="patterns" class="on">Pattern</button>
+          <button type="button" data-tab="samples">Sample</button>
+        </div>
+        <div class="pl-list" id="pl-list"></div>
+        <div class="pl-side-foot" id="pl-side-foot"></div>
+      </aside>
+      <div class="pl-main">
+        <div class="pl-toolbar">
+          <span class="pl-title"><i class="bi bi-view-list"></i> Playlist</span>
+          <label>Snap
+            <select class="pl-sel" id="pl-snap">
+              <option value="16">Bar</option>
+              <option value="4">Beat</option>
+              <option value="1">Step</option>
+            </select>
+          </label>
+          <button type="button" class="pl-btn" id="pl-zoom-out" title="Zoom -"><i class="bi bi-zoom-out"></i></button>
+          <button type="button" class="pl-btn" id="pl-zoom-in" title="Zoom +"><i class="bi bi-zoom-in"></i></button>
+          <button type="button" class="pl-btn" id="pl-add-track" title="Add track"><i class="bi bi-plus-lg"></i> Track</button>
+          <button type="button" class="pl-btn" id="pl-clear" title="Clear playlist"><i class="bi bi-trash3"></i></button>
+          <span class="pl-brush" id="pl-brush"></span>
+        </div>
+        <div class="pl-top">
+          <div class="pl-corner"></div>
+          <div class="pl-ruler-wrap" id="pl-ruler-wrap"><div class="pl-ruler" id="pl-ruler"></div></div>
+        </div>
+        <div class="pl-body">
+          <div class="pl-heads-wrap" id="pl-heads-wrap"><div class="pl-heads" id="pl-heads"></div></div>
+          <div class="pl-scroll" id="pl-scroll"><div class="pl-grid" id="pl-grid"></div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <input type="file" id="pl-file" accept="audio/*,.wav,.mp3,.ogg,.flac,.aac,.m4a,.aiff,.aif" multiple style="display:none">
+
+  <script>
+  // The windows are embedded as strings: no fetch needed, works from file:// too
+  const PIANO_ROLL_HTML = "\u003c!DOCTYPE html>\n\u003chtml lang=\"en\">\n\u003chead>\n  \u003cmeta charset=\"UTF-8\">\n  \u003ctitle>openStudio.pianoroll\u003c/title>\n  \u003clink rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n  \u003clink rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n  \u003clink href=\"https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap\" rel=\"stylesheet\">\n  \u003clink rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css\">\n  \u003cstyle>\n    *, *::before, *::after {\n      box-sizing: border-box;\n      cursor: default;\n      font-family: 'DM Sans', sans-serif;\n    }\n\n    html, body {\n      margin: 0;\n      padding: 0;\n      width: 100%;\n      height: 100%;\n      background-color: transparent;\n      color: #ffffff;\n      overflow: hidden;\n    }\n\n    .custom-header {\n      width: 100%;\n      height: 100%;\n      padding: 1vh;\n      background-color: #141415;\n      display: flex;\n      flex-direction: column;\n    }\n\n    .header-bar {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      padding: 0.6vh 1vh;\n      background-color: #1f1f20;\n      border: 1px solid rgba(255, 255, 255, 0.08);\n      flex-shrink: 0;\n    }\n\n    .header-title {\n      font-size: max(11px, 1.5vh);\n      font-weight: 600;\n      color: #e4e4e7;\n      display: flex;\n      align-items: center;\n      gap: 0.8vh;\n    }\n\n    .header-meta {\n      font-size: max(11px, 1.25vh);\n      font-weight: 500;\n      color: #9ca3af;\n    }\n\n    .header-actions {\n      display: flex;\n      align-items: center;\n      gap: 0.5vh;\n    }\n\n    .header-btn {\n      background-color: #262629;\n      color: #ffffff;\n      border: 1px solid #262629;\n      padding: 0.45vh 0.85vh;\n      font-size: max(11px, 1.4vh);\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      cursor: pointer;\n    }\n\n    .header-btn:hover {\n      background-color: #323237;\n      border-color: #323237;\n    }\n\n    .GUI-piano-roll {\n      flex: 1;\n      min-height: 0;\n      width: 100%;\n      padding: 1vh;\n      background-color: #1f1f20;\n      display: flex;\n      align-items: flex-start;\n      overflow: auto;\n      position: relative;\n    }\n\n    .custom-header[data-wm-state=\"minimized\"] {\n      height: auto;\n      background-color: transparent;\n      padding: 0;\n    }\n\n    .custom-header[data-wm-state=\"minimized\"] .GUI-piano-roll {\n      display: none;\n    }\n\n    .keys {\n      display: flex;\n      flex-direction: column;\n      flex-shrink: 0;\n      user-select: none;\n    }\n\n    .note {\n      background-color: #ffffff;\n      color: #1f1f20;\n      width: calc(14 * var(--u));\n      height: calc(2.6 * var(--u));\n      display: flex;\n      align-items: center;\n      justify-content: flex-end;\n      padding-right: calc(1 * var(--u));\n      font-size: max(10px, 1.25vh);\n      font-weight: 600;\n      border-bottom: 1px solid rgba(0, 0, 0, 0.08);\n    }\n\n    .note-sharp {\n      background-color: #09090a;\n      color: #ffffff;\n      width: calc(14 * var(--u));\n      height: calc(2.6 * var(--u));\n      display: flex;\n      align-items: center;\n      justify-content: flex-end;\n      padding-right: calc(1 * var(--u));\n      font-size: max(10px, 1.2vh);\n      font-weight: 600;\n      border-bottom: 1px solid rgba(255, 255, 255, 0.12);\n    }\n\n    .grid-wrapper {\n      position: relative;\n      flex-shrink: 0;\n      background-color: #171718;\n    }\n\n    .grid-canvas {\n      display: block;\n      cursor: crosshair;\n    }\n\n    .placed-note {\n      position: absolute;\n      background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);\n      color: #ffffff;\n      border: 1px solid rgba(255, 255, 255, 0.35);\n      border-radius: 0.35vh;\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      padding: 0 0.5vh;\n      font-size: max(9px, 1.1vh);\n      font-weight: 600;\n      z-index: 2;\n      cursor: pointer;\n      user-select: none;\n      box-shadow: 0 0.2vh 0.6vh rgba(0, 0, 0, 0.45);\n    }\n\n    .placed-note:hover {\n      filter: brightness(1.1);\n    }\n\n    .placed-note-label {\n      overflow: hidden;\n      text-overflow: ellipsis;\n      white-space: nowrap;\n      pointer-events: none;\n    }\n\n    .placed-note-resize {\n      width: max(6px, 0.7vh);\n      height: 100%;\n      cursor: ew-resize;\n      flex-shrink: 0;\n      margin-right: -0.3vh;\n      border-radius: 0 0.3vh 0.3vh 0;\n    }\n\n    .placed-note-resize:hover {\n      background-color: rgba(255, 255, 255, 0.45);\n    }\n  \n    /* ---- openStudio v2 additions ---- */\n    .placed-note.ghost {\n      background: rgba(156, 163, 175, 0.35); border-color: rgba(255,255,255,0.12);\n      pointer-events: none; box-shadow: none; z-index: 1; color: transparent;\n    }\n    .pr-playhead {\n      position: absolute; top: 0; bottom: 0; width: 2px; background: #84cc16; z-index: 4;\n      pointer-events: none; display: none; box-shadow: 0 0 8px rgba(132,204,22,0.6);\n    }\n    .piano-empty {\n      position: absolute; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center;\n      background: rgba(20,20,21,0.88); color: #a1a1aa; font-size: max(11px, 1.5vh); text-align: center; line-height: 1.7;\n    }\n    .piano-empty.on { display: flex; }\n    .note, .note-sharp { cursor: pointer; }\n    .placed-note:not(.ghost) { cursor: grab; touch-action: none; }\n    .grid-wrapper.erasing, .grid-wrapper.erasing * { cursor: not-allowed !important; }\n    .placed-note.moving { cursor: grabbing; z-index: 6; filter: brightness(1.2); }\n    .note:active { background-color: #d4d4d8; }\n    .note-sharp:active { background-color: #3f3f46; }\n\n    /* ---- Scaling: --u is 1vh but never below 6.2px, so rows/keys stay >= 16px; controls get floors ---- */\n    :root { --u: max(6.2px, 1vh); }\n    .header-bar { min-height: 32px; }\n    .header-btn { min-width: 28px; min-height: 24px; padding: 3px 9px; }\n    .header-btn i { font-size: 13px; line-height: 1; }\n\u003c/style>\n\u003c/head>\n\u003cbody>\n  \u003cdiv class=\"custom-header\" id=\"custom-header\">\n    \u003cdiv class=\"header-bar\" data-wm-drag-handle=\"true\">\n      \u003cdiv class=\"header-title\">\n        \u003ci class=\"bi bi-music-note-beamed\">\u003c/i>\n        \u003cspan>openStudio.pianoroll\u003c/span>\n        \u003cspan class=\"header-meta\" id=\"piano-ctx\">\u003c/span>\n        \u003cspan class=\"header-meta\" id=\"note-counter\">0 notes\u003c/span>\n      \u003c/div>\n      \u003cdiv class=\"header-actions\">\n        \u003cbutton type=\"button\" class=\"header-btn\" id=\"btn-clear-notes\" title=\"Clear this channel's notes in the pattern\" aria-label=\"Clear the channel's notes\">\u003ci class=\"bi bi-trash3\">\u003c/i>\u003c/button>\n        \u003cbutton type=\"button\" class=\"header-btn\" id=\"btn-minimize\" title=\"Minimize\" aria-label=\"Minimize window\">\u003ci class=\"bi bi-dash-lg\">\u003c/i>\u003c/button>\n        \u003cbutton type=\"button\" class=\"header-btn\" id=\"btn-maximize\" title=\"Expand / Restore\" aria-label=\"Expand or restore window\">\u003ci class=\"bi bi-arrows-angle-expand\" id=\"icon-maximize\">\u003c/i>\u003c/button>\n      \u003c/div>\n    \u003c/div>\n\n    \u003cdiv class=\"GUI-piano-roll\" id=\"piano-roll-box\">\n      \u003cdiv class=\"keys\" id=\"piano-keys\">\u003c/div>\n      \u003cdiv class=\"grid-wrapper\" id=\"grid-wrapper\">\n        \u003ccanvas class=\"grid-canvas\" id=\"piano-grid-canvas\">\u003c/canvas>\n      \u003c/div>\n    \u003c/div>\n  \u003c/div>\n  \u003cscript>\ndocument.addEventListener('DOMContentLoaded', () => {\n  let OS;\n  try { OS = parent.OS; } catch (_) {}\n  if (!OS) { document.body.innerHTML = '\u003cdiv style=\"padding:20px;color:#f87171\">openStudio.pianoroll: unable to access the shared model.\u003c/div>'; return; }\n\n  const btnClearNotes = document.getElementById('btn-clear-notes');\n  const noteCounter = document.getElementById('note-counter');\n  const ctxLabel = document.getElementById('piano-ctx');\n  const box = document.getElementById('piano-roll-box');\n\n  // Rows: B7 at the top ... C1 at the bottom (same mapping as OS.midiToRow)\n  const rows = OS.ROWS;\n  const cols = OS.STEPS;\n  const colWidthVh = 2.4;\n  const rowHeightVh = 2.6;\n  const notes = Array.from({ length: rows }, (_, r) => {\n    const midi = OS.rowToMidi(r);\n    const p = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][midi % 12];\n    return { name: OS.midiName(midi), midi, isSharp: p.indexOf('#') !== -1, isOctaveBoundary: p === 'C' };\n  });\n\n  const keysContainer = document.getElementById('piano-keys');\n  const gridWrapper = document.getElementById('grid-wrapper');\n  const canvas = document.getElementById('piano-grid-canvas');\n  const ctx = canvas.getContext('2d');\n  gridWrapper.style.width = `calc(${cols * colWidthVh} * var(--u))`;\n  gridWrapper.style.height = `calc(${rows * rowHeightVh} * var(--u))`;\n\n  const playhead = document.createElement('div');\n  playhead.className = 'pr-playhead';\n  gridWrapper.appendChild(playhead);\n\n  const frag = document.createDocumentFragment();\n  notes.forEach((n, r) => {\n    const el = document.createElement('div');\n    el.className = n.isSharp ? 'note-sharp' : 'note';\n    el.id = n.name;\n    el.textContent = n.name;\n    el.addEventListener('mousedown', () => { const ch = OS.getChannel(OS.selectedChannelId); if (ch) OS.previewNote(ch, n.midi); });\n    frag.appendChild(el);\n  });\n  keysContainer.appendChild(frag);\n\n  function renderGridCanvas() {\n    const dpr = window.devicePixelRatio || 1;\n    const w = canvas.clientWidth || gridWrapper.clientWidth, h = canvas.clientHeight || gridWrapper.clientHeight;\n    if (!w || !h) return;\n    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);\n    const colPx = w / cols, rowPx = h / rows;\n    ctx.save();\n    ctx.scale(dpr, dpr);\n    ctx.clearRect(0, 0, w, h);\n    for (let r = 0; r \u003c rows; r++) { ctx.fillStyle = notes[r].isSharp ? '#1e1e21' : '#262629'; ctx.fillRect(0, r * rowPx, w, rowPx); }\n    for (let c = 0; c \u003c= cols; c++) {\n      const x = Math.round(c * colPx) + 0.5;\n      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h);\n      if (c % 16 === 0) { ctx.strokeStyle = 'rgba(255,255,255,0.36)'; ctx.lineWidth = 2; }\n      else if (c % 4 === 0) { ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1; }\n      else { ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 1; }\n      ctx.stroke();\n    }\n    for (let r = 0; r \u003c rows; r++) {\n      const y = Math.round((r + 1) * rowPx) + 0.5;\n      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y);\n      if (notes[r].isOctaveBoundary) { ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1.5; }\n      else { ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1; }\n      ctx.stroke();\n    }\n    ctx.restore();\n  }\n  canvas.style.width = '100%';\n  canvas.style.height = '100%';\n  renderGridCanvas();\n  new ResizeObserver(renderGridCanvas).observe(gridWrapper);\n\n  /* ---------- Notes: the model lives in OS (current pattern) ---------- */\n  let resizingState = null;\n  let movingState = null;\n\n  function selectedChannel() { return OS.getChannel(OS.selectedChannelId); }\n\n  function positionNoteElement(n, el) {\n    el.style.left = `calc(${n.col * colWidthVh} * var(--u))`;\n    el.style.top = `calc(${OS.midiToRow(n.midi) * rowHeightVh} * var(--u))`;\n    el.style.width = `calc(${n.len * colWidthVh} * var(--u))`;\n    el.style.height = `calc(${rowHeightVh} * var(--u))`;\n  }\n\n  function noteTooltip(n) {\n    return `${OS.midiName(n.midi)} (step ${n.col + 1}, length ${n.len}) \\u2014 drag to move, drag the right edge to resize, double-click to delete, hold right-click and drag to erase several notes`;\n  }\n\n  function buildInteractiveNote(n) {\n    const el = document.createElement('div');\n    el.className = 'placed-note';\n    el.dataset.noteId = n.id;\n    el.title = noteTooltip(n);\n    const label = document.createElement('span');\n    label.className = 'placed-note-label';\n    label.textContent = OS.midiName(n.midi);\n    const handle = document.createElement('div');\n    handle.className = 'placed-note-resize';\n    el.append(label, handle);\n\n    // --- resize (right edge) ---\n    handle.addEventListener('mousedown', (ev) => {\n      ev.stopPropagation();\n      if (ev.button !== 0) return;\n      const pxPerCol = canvas.getBoundingClientRect().width / cols;\n      resizingState = { n, el, startX: ev.clientX, startLength: n.len, pxPerCol };\n    });\n\n    // --- move (drag the note body: horizontally = time, vertically = pitch) ---\n    el.addEventListener('pointerdown', (ev) => {\n      if (ev.button !== 0 || ev.target === handle) return;\n      ev.stopPropagation();\n      ev.preventDefault();\n      const rect = canvas.getBoundingClientRect();\n      movingState = {\n        n, el, label,\n        startX: ev.clientX, startY: ev.clientY,\n        startCol: n.col, startRow: OS.midiToRow(n.midi),\n        pxPerCol: rect.width / cols, pxPerRow: rect.height / rows,\n        moved: false\n      };\n      el.setPointerCapture(ev.pointerId);     // keeps the drag alive even if the pointer leaves the window\n    });\n    el.addEventListener('pointermove', (ev) => {\n      const ms = movingState;\n      if (!ms || ms.el !== el) return;\n      const dx = ev.clientX - ms.startX, dy = ev.clientY - ms.startY;\n      if (!ms.moved && Math.abs(dx) \u003c 3 && Math.abs(dy) \u003c 3) return;   // small threshold: a click is not a move\n      if (!ms.moved) { ms.moved = true; el.classList.add('moving'); }\n      const col = Math.max(0, Math.min(cols - n.len, ms.startCol + Math.round(dx / ms.pxPerCol)));\n      const row = Math.max(0, Math.min(rows - 1, ms.startRow + Math.round(dy / ms.pxPerRow)));\n      const midi = OS.rowToMidi(row);\n      if (col !== n.col || midi !== n.midi) {\n        const pitchChanged = midi !== n.midi;\n        n.col = col; n.midi = midi;\n        positionNoteElement(n, el);\n        label.textContent = OS.midiName(n.midi);\n        el.title = noteTooltip(n);\n        if (pitchChanged) { const sel = selectedChannel(); if (sel) OS.previewNote(sel, midi); }\n      }\n    });\n    const finishMove = (ev) => {\n      const ms = movingState;\n      if (!ms || ms.el !== el) return;\n      movingState = null;\n      el.classList.remove('moving');\n      try { el.releasePointerCapture(ev.pointerId); } catch (_) {}\n      if (ms.moved) OS.noteChanged('piano');          // publish the new position: rack pads and playlist previews update\n      else { const sel = selectedChannel(); if (sel) OS.previewNote(sel, n.midi); }\n    };\n    el.addEventListener('pointerup', finishMove);\n    el.addEventListener('pointercancel', finishMove);\n\n    // --- delete: right-click or double-click ---\n    el.addEventListener('mousedown', (ev) => ev.stopPropagation());   // do not place a new note under the existing one\n    el.addEventListener('dblclick', (ev) => { ev.stopPropagation(); OS.removeNote(n.id, 'piano'); });\n    el.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); });   // deletion is handled by the right-button erase mode below\n    positionNoteElement(n, el);\n    return el;\n  }\n\n  function renderNotes() {\n    gridWrapper.querySelectorAll('.placed-note').forEach(e => e.remove());\n    const pat = OS.pattern(), sel = selectedChannel();\n    let count = 0;\n    if (pat) {\n      pat.notes.forEach(n => {\n        if (!OS.getChannel(n.ch)) return;\n        let el;\n        if (sel && n.ch === sel.id) { el = buildInteractiveNote(n); count++; }\n        else {\n          el = document.createElement('div');\n          el.className = 'placed-note ghost';\n          positionNoteElement(n, el);\n        }\n        gridWrapper.appendChild(el);\n      });\n    }\n    noteCounter.textContent = count === 1 ? '1 note' : `${count} notes`;\n    ctxLabel.textContent = pat && sel ? `${pat.name} • ${sel.name}` : 'No channel: pick one in the Channel Rack';\n  }\n\n  canvas.addEventListener('mousedown', (ev) => {\n    if (ev.button !== 0) return;\n    const sel = selectedChannel();\n    if (!sel) return;\n    const rect = canvas.getBoundingClientRect();\n    const col = Math.floor(((ev.clientX - rect.left) / rect.width) * cols);\n    const row = Math.floor(((ev.clientY - rect.top) / rect.height) * rows);\n    if (row \u003c 0 || row >= rows || col \u003c 0 || col >= cols) return;\n    const midi = OS.rowToMidi(row);\n    const len = Math.max(1, Math.min(cols - col, OS.lastNoteLen || 1));\n    OS.previewNote(sel, midi);\n    OS.addNote(sel.id, midi, col, len, 'piano');   // the piano roll writes into the pattern: the Channel Rack updates by itself\n  });\n  canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());\n\n  /* ---------- Erase mode: hold the right button and drag to keep deleting ---------- */\n  let erasing = null;   // { x, y } = last pointer position while the right button is held\n\n  function eraseCell(col, row) {\n    const sel = selectedChannel();\n    if (!sel) return;\n    const pat = OS.pattern();\n    if (!pat) return;\n    pat.notes\n      .filter(n => n.ch === sel.id && OS.midiToRow(n.midi) === row && col >= n.col && col \u003c n.col + n.len)\n      .forEach(n => OS.removeNote(n.id, 'piano'));\n  }\n  function eraseAt(x, y) {\n    const rect = canvas.getBoundingClientRect();\n    const colPx = rect.width / cols, rowPx = rect.height / rows;\n    // walk along the segment from the last position so fast sweeps do not skip notes\n    const x0 = erasing.x, y0 = erasing.y;\n    const dist = Math.hypot(x - x0, y - y0);\n    const steps = Math.max(1, Math.ceil(dist / (Math.min(colPx, rowPx) / 2)));\n    for (let i = 1; i \u003c= steps; i++) {\n      const px = x0 + (x - x0) * i / steps, py = y0 + (y - y0) * i / steps;\n      const col = Math.floor((px - rect.left) / colPx), row = Math.floor((py - rect.top) / rowPx);\n      if (row >= 0 && row \u003c rows && col >= 0 && col \u003c cols) eraseCell(col, row);\n    }\n    erasing.x = x; erasing.y = y;\n  }\n  function stopErasing() {\n    if (!erasing) return;\n    erasing = null;\n    gridWrapper.classList.remove('erasing');\n  }\n  // capture phase: runs before the notes' own mousedown handlers\n  gridWrapper.addEventListener('mousedown', (ev) => {\n    if (ev.button !== 2 || !selectedChannel()) return;\n    ev.preventDefault();\n    erasing = { x: ev.clientX, y: ev.clientY };\n    gridWrapper.classList.add('erasing');\n    eraseAt(ev.clientX, ev.clientY);\n  }, true);\n  gridWrapper.addEventListener('contextmenu', (ev) => ev.preventDefault());\n  window.addEventListener('mousemove', (ev) => {\n    if (!erasing) return;\n    if (!(ev.buttons & 2)) { stopErasing(); return; }   // button released outside the window\n    eraseAt(ev.clientX, ev.clientY);\n  });\n  window.addEventListener('mouseup', (ev) => { if (ev.button === 2) stopErasing(); });\n  window.addEventListener('blur', stopErasing);\n\n  window.addEventListener('mousemove', (ev) => {\n    if (!resizingState) return;\n    const rs = resizingState;\n    const delta = Math.round((ev.clientX - rs.startX) / rs.pxPerCol);\n    const nl = Math.max(1, Math.min(cols - rs.n.col, rs.startLength + delta));\n    if (nl !== rs.n.len) { rs.n.len = nl; positionNoteElement(rs.n, rs.el); }\n  });\n  window.addEventListener('mouseup', () => {\n    if (!resizingState) return;\n    OS.lastNoteLen = resizingState.n.len;\n    resizingState = null;\n    OS.noteChanged('piano');\n  });\n\n  btnClearNotes.addEventListener('click', (e) => {\n    e.stopPropagation();\n    const sel = selectedChannel();\n    if (sel) OS.clearChannelNotes(sel.id);\n  });\n\n  /* ---------- Playhead (pattern mode) ---------- */\n  OS.on('tick', (d) => {\n    if (!d.playing || d.mode !== 'pattern') { playhead.style.display = 'none'; return; }\n    playhead.style.display = 'block';\n    playhead.style.left = `calc(${d.patStep * colWidthVh} * var(--u))`;\n  });\n\n  OS.on('notes', renderNotes);\n  OS.on('patterns', renderNotes);\n  OS.on('select-channel', renderNotes);\n  OS.on('channels', renderNotes);\n\n  renderNotes();\n  // opens the piano roll around middle C (C5)\n  requestAnimationFrame(() => { box.scrollTop = Math.max(0, (OS.midiToRow(84) - 1) * (gridWrapper.getBoundingClientRect().height / rows)); });\n});\n\n  \u003c/script>\n\u003c/body>\n\u003c/html>";
+  const MIXER_HTML = "\u003c!DOCTYPE html>\n\u003chtml lang=\"en\">\n\u003chead>\n  \u003cmeta charset=\"UTF-8\">\n  \u003ctitle>openStudio.mixer\u003c/title>\n  \u003clink rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n  \u003clink rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n  \u003clink href=\"https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap\" rel=\"stylesheet\">\n  \u003clink rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css\">\n  \u003cstyle>\n    *, *::before, *::after {\n      box-sizing: border-box;\n      cursor: default;\n      font-family: 'DM Sans', sans-serif;\n      -webkit-user-select: none; /* Safari / iOS */\n      -ms-user-select: none;     /* Edge / IE */\n      user-select: none;\n    }\n\n    html, body {\n      margin: 0;\n      padding: 0;\n      width: 100vw;\n      height: 100vh;\n      background-color: transparent;\n      color: #ffffff;\n      overflow: hidden;\n    }\n\n    .custom-header {\n      width: 100vw;\n      height: 100vh;\n      padding: 0.9vh 0.9vw;\n      background-color: #141415;\n      display: flex;\n      flex-direction: column;\n      gap: 0.8vh;\n    }\n\n    .header-bar {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      padding: 0.55vh 0.9vw;\n      background-color: #1f1f20;\n      border: 0.1vh solid rgba(255, 255, 255, 0.08);\n      flex-shrink: 0;\n    }\n\n    .header-title {\n      font-size: max(11px, 1.45vh);\n      font-weight: 600;\n      color: #e4e4e7;\n      display: flex;\n      align-items: center;\n      gap: 0.7vw;\n    }\n\n    .header-meta {\n      font-size: max(11px, 1.2vh);\n      font-weight: 500;\n      color: #9ca3af;\n      font-variant-numeric: tabular-nums;\n    }\n\n    .header-actions {\n      display: flex;\n      align-items: center;\n      gap: 0.45vw;\n    }\n\n    .header-btn {\n      background-color: #262629;\n      color: #ffffff;\n      border: 0.1vh solid #262629;\n      padding: 0.4vh 0.75vw;\n      font-size: max(11px, 1.35vh);\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      gap: 0.35vw;\n      cursor: pointer;\n    }\n\n    .header-btn span {\n      font-size: max(10px, 1.15vh);\n      font-weight: 600;\n      cursor: pointer;\n    }\n\n    .header-btn:hover {\n      background-color: #323237;\n      border-color: #323237;\n    }\n\n    .custom-header[data-wm-state=\"minimized\"] {\n      height: auto;\n      background-color: transparent;\n      padding: 0;\n    }\n\n    .custom-header[data-wm-state=\"minimized\"] .GUI-mixer,\n    .custom-header[data-wm-state=\"minimized\"] .GUI-piano-roll {\n      display: none;\n    }\n\n    .GUI-mixer {\n      flex: 1;\n      min-height: 0;\n      min-width: 0;\n      width: 100%;\n      display: flex;\n      align-items: stretch;\n      justify-content: space-between;\n      gap: 0.6vw;\n      padding: 0.6vh 0.6vw;\n      background-color: #101012;\n      border: 0.1vh solid rgba(255, 255, 255, 0.06);\n    }\n\n    /* Scrollable channel strip on the left */\n    .channels-strip {\n      flex: 1;\n      min-width: 0;\n      height: 100%;\n      display: flex;\n      align-items: stretch;\n      gap: 0.25vw;\n      overflow-x: auto;\n      overflow-y: hidden;\n      padding-bottom: 0.3vh;\n    }\n\n    .channels-strip::-webkit-scrollbar {\n      height: 0.85vh;\n    }\n\n    .channels-strip::-webkit-scrollbar-track {\n      background: #141415;\n    }\n\n    .channels-strip::-webkit-scrollbar-thumb {\n      background: #2e2e32;\n      border: 0.15vh solid #141415;\n    }\n\n    /* Single mixer-style track */\n    .channel {\n      width: 4.5vw;\n      min-width: 4.5vw;\n      height: 100%;\n      background-color: #080808;\n      border: 0.1vh solid rgba(255, 255, 255, 0.08);\n      display: flex;\n      flex-direction: column;\n      justify-content: space-between;\n      flex-shrink: 0;\n      overflow: hidden;\n    }\n\n    .channel.is-master {\n      width: 5.4vw;\n      min-width: 5.4vw;\n      margin-right: 0.35vw;\n      border-right: 0.2vh solid rgba(255, 255, 255, 0.22);\n    }\n\n    .channel.selected {\n      background-color: #141416;\n      border-color: rgba(255, 255, 255, 0.45);\n    }\n\n    /* Single channel header: number on top + mini indicators */\n    .channel-head {\n      background-color: #1f1f20;\n      border-bottom: 0.1vh solid rgba(255, 255, 255, 0.08);\n      padding: 0.35vh 0.25vw;\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      gap: 0.3vh;\n      flex-shrink: 0;\n    }\n\n    .channel-num {\n      font-size: max(10px, 1.15vh);\n      font-weight: 700;\n      color: #d4d4d8;\n      font-variant-numeric: tabular-nums;\n      line-height: 1;\n    }\n\n    .channel.selected .channel-num {\n      color: #ffffff;\n    }\n\n    .channel-routing-bars {\n      width: 100%;\n      display: flex;\n      justify-content: center;\n      gap: 0.2vw;\n    }\n\n    .route-pip {\n      width: 0.8vw;\n      height: 0.65vh;\n      background-color: #262629;\n      border: 0.08vh solid rgba(255, 255, 255, 0.1);\n    }\n\n    .channel.selected .route-pip {\n      background-color: #3f3f46;\n    }\n\n    /* Central body: vertical label on the left + fader area with ticks on the right */\n    .channel-body {\n      position: relative;\n      flex: 1;\n      min-height: 0;\n      width: 100%;\n      display: flex;\n      align-items: stretch;\n      padding: 0.6vh 0.2vw;\n    }\n\n    .channel-vertical-label {\n      width: 1.3vw;\n      flex-shrink: 0;\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      justify-content: flex-start;\n      gap: 0.5vh;\n      padding-top: 0.4vh;\n    }\n\n    .active-led {\n      width: 0.65vw;\n      height: 0.65vw;\n      max-width: 1vh;\n      max-height: 1vh;\n      border-radius: 50%;\n      background-color: #84cc16;\n      border: 0.08vh solid rgba(255, 255, 255, 0.25);\n      flex-shrink: 0;\n    }\n\n    .channel.muted .active-led {\n      background-color: #262629;\n    }\n\n    .vertical-name-wrap {\n      flex: 1;\n      min-height: 0;\n      display: flex;\n      align-items: flex-start;\n      justify-content: center;\n      overflow: hidden;\n    }\n\n    .vertical-name {\n      writing-mode: vertical-rl;\n      transform: rotate(180deg);\n      font-size: max(11px, 1.2vh);\n      font-weight: 600;\n      color: #d4d4d8;\n      white-space: nowrap;\n      overflow: hidden;\n      text-overflow: ellipsis;\n      max-height: 100%;\n      letter-spacing: 0.02em;\n    }\n\n    .channel.selected .vertical-name {\n      color: #ffffff;\n    }\n\n    /* Fader column + ticks */\n    .fader-column {\n      position: relative;\n      flex: 1;\n      min-width: 0;\n      height: 100%;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n    }\n\n    .fader-scale {\n      position: absolute;\n      inset: 0.9vh 0.15vw;\n      pointer-events: none;\n    }\n\n    .tick {\n      position: absolute;\n      left: 0;\n      right: 0;\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      transform: translateY(50%);\n      font-size: max(8px, 0.9vh);\n      color: #52525b;\n      font-variant-numeric: tabular-nums;\n    }\n\n    .tick::before,\n    .tick::after {\n      content: \"\";\n      width: 0.35vw;\n      height: 0.08vh;\n      background-color: #2e2e32;\n    }\n\n    /* 80% travel = 100 nominal */\n    .tick.zero-db {\n      color: #e4e4e7;\n      font-weight: 700;\n    }\n\n    .tick.zero-db::before,\n    .tick.zero-db::after {\n      width: 0.55vw;\n      height: 0.14vh;\n      background-color: #a1a1aa;\n    }\n\n    .channel .mixer-fader {\n      position: relative;\n      z-index: 2;\n      -webkit-appearance: none;\n      appearance: none;\n      writing-mode: vertical-lr;\n      direction: rtl;\n      width: 2.2vw;\n      height: 100%;\n      margin: 0;\n      background: transparent;\n      cursor: pointer;\n    }\n\n    .channel .mixer-fader::-webkit-slider-runnable-track {\n      width: 0.32vw;\n      height: 100%;\n      background: #262629;\n    }\n\n    .channel .mixer-fader::-webkit-slider-thumb {\n      -webkit-appearance: none;\n      appearance: none;\n      width: 1.7vw;\n      height: 1.5vh;\n      background: linear-gradient(180deg, #e4e4e7 0%, #c4c4cc 46%, #141415 48%, #141415 52%, #c4c4cc 54%, #9ca3af 100%);\n      border: 0.1vh solid #141415;\n      border-radius: 0.12vh;\n      margin-left: -0.69vw;\n    }\n\n    .channel.selected .mixer-fader::-webkit-slider-thumb {\n      background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 46%, #84cc16 48%, #84cc16 52%, #e4e4e7 54%, #d4d4d8 100%);\n    }\n\n    .channel .mixer-fader::-moz-range-track {\n      width: 0.32vw;\n      height: 100%;\n      background: #262629;\n    }\n\n    .channel .mixer-fader::-moz-range-thumb {\n      width: 1.7vw;\n      height: 1.5vh;\n      background: #e4e4e7;\n      border: 0.1vh solid #141415;\n      border-radius: 0.12vh;\n    }\n\n    /* Single channel footer: value + pan + mute */\n    .channel-foot {\n      background-color: #141415;\n      border-top: 0.1vh solid rgba(255, 255, 255, 0.08);\n      padding: 0.35vh 0.25vw;\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      gap: 0.3vh;\n      flex-shrink: 0;\n    }\n\n    .channel-value {\n      font-size: max(10px, 1vh);\n      font-weight: 600;\n      color: #a1a1aa;\n      font-variant-numeric: tabular-nums;\n      line-height: 1;\n    }\n\n    .channel.selected .channel-value {\n      color: #ffffff;\n    }\n\n    .pan-slider {\n      -webkit-appearance: none;\n      appearance: none;\n      width: 100%;\n      height: 0.3vh;\n      background: #262629;\n      cursor: pointer;\n    }\n\n    .pan-slider::-webkit-slider-thumb {\n      -webkit-appearance: none;\n      appearance: none;\n      width: 0.45vw;\n      height: 0.9vh;\n      background: #d4d4d8;\n    }\n\n    .mute-btn {\n      width: 1.1vw;\n      height: 1.1vw;\n      max-width: 1.5vh;\n      max-height: 1.5vh;\n      border-radius: 50%;\n      border: 0.1vh solid rgba(255, 255, 255, 0.2);\n      background-color: #e4e4e7;\n      padding: 0;\n      cursor: pointer;\n    }\n\n    .mute-btn.muted {\n      background-color: #262629;\n      border-color: #3f3f46;\n    }\n\n    /* Right panel: VST3 rack with slots 1..10 and green LED */\n    .effect-rack {\n      width: 24vw;\n      min-width: 20vw;\n      height: 100%;\n      flex-shrink: 0;\n      background-color: #1f1f20;\n      border: 0.1vh solid rgba(255, 255, 255, 0.09);\n      display: flex;\n      flex-direction: column;\n      overflow: hidden;\n    }\n\n    .rack-topbar {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      padding: 0.5vh 0.65vw;\n      background-color: #262629;\n      border-bottom: 0.1vh solid rgba(255, 255, 255, 0.08);\n      flex-shrink: 0;\n    }\n\n    .rack-title {\n      font-size: max(11px, 1.3vh);\n      font-weight: 600;\n      color: #e4e4e7;\n      white-space: nowrap;\n      overflow: hidden;\n      text-overflow: ellipsis;\n    }\n\n    .rack-sub {\n      font-size: max(10px, 1.1vh);\n      color: #9ca3af;\n      font-variant-numeric: tabular-nums;\n      flex-shrink: 0;\n    }\n\n    .rack-slots-list {\n      flex: 1;\n      min-height: 0;\n      padding: 0.55vh 0.55vw;\n      display: flex;\n      flex-direction: column;\n      gap: 0.45vh;\n      overflow-y: auto;\n    }\n\n    .rack-slot-row {\n      display: flex;\n      align-items: center;\n      gap: 0.45vw;\n      flex-shrink: 0;\n    }\n\n    .slot-select-wrap {\n      flex: 1;\n      min-width: 0;\n      position: relative;\n      display: flex;\n      align-items: center;\n      background-color: #262629;\n      border: 0.1vh solid rgba(255, 255, 255, 0.08);\n      border-radius: 0.25vh;\n    }\n\n    .slot-select-wrap.has-plugin {\n      background-color: #323237;\n      border-color: rgba(255, 255, 255, 0.2);\n    }\n\n    .slot-select-wrap.bypassed {\n      opacity: 0.45;\n    }\n\n    .slot-vst-select {\n      width: 100%;\n      background: transparent;\n      color: #e4e4e7;\n      border: none;\n      padding: 0.55vh 0.6vw;\n      font-size: max(11px, 1.2vh);\n      font-weight: 500;\n      cursor: pointer;\n    }\n\n    .slot-vst-select option {\n      background-color: #1f1f20;\n      color: #e4e4e7;\n    }\n\n    .slot-gui-btn {\n      background-color: #141415;\n      color: #d4d4d8;\n      border: 0.1vh solid rgba(255, 255, 255, 0.08);\n      padding: 0.42vh 0.45vw;\n      font-size: max(10px, 1.1vh);\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      cursor: pointer;\n      flex-shrink: 0;\n    }\n\n    .slot-gui-btn:hover:not(:disabled) {\n      background-color: #323237;\n      color: #ffffff;\n    }\n\n    .slot-gui-btn:disabled {\n      opacity: 0.25;\n      cursor: default;\n    }\n\n    /* Green/dark LED to the right of each slot */\n    .slot-led {\n      width: 1.15vw;\n      height: 1.15vw;\n      max-width: 1.6vh;\n      max-height: 1.6vh;\n      border-radius: 50%;\n      border: 0.12vh solid #080808;\n      background-color: #262629;\n      padding: 0;\n      cursor: pointer;\n      flex-shrink: 0;\n      box-shadow: inset 0 0.08vh 0.15vh rgba(255, 255, 255, 0.15);\n    }\n\n    .slot-led.on {\n      background-color: #84cc16;\n    }\n\n    /* Parameters area, only shown if the host exposes parameters on a slot */\n    .slot-params-box {\n      background-color: #141415;\n      border: 0.1vh solid rgba(255, 255, 255, 0.07);\n      padding: 0.45vh 0.55vw;\n      display: flex;\n      flex-direction: column;\n      gap: 0.4vh;\n    }\n\n    .slot-param-item {\n      display: flex;\n      flex-direction: column;\n      gap: 0.18vh;\n    }\n\n    .slot-param-head {\n      display: flex;\n      justify-content: space-between;\n      font-size: max(10px, 1.05vh);\n      color: #9ca3af;\n      font-variant-numeric: tabular-nums;\n    }\n\n    .slot-param-item input[type=\"range\"] {\n      -webkit-appearance: none;\n      appearance: none;\n      width: 100%;\n      height: 0.35vh;\n      background: #262629;\n      cursor: pointer;\n    }\n\n    .slot-param-item input[type=\"range\"]::-webkit-slider-thumb {\n      -webkit-appearance: none;\n      appearance: none;\n      width: 0.55vw;\n      height: 1vh;\n      background: #e4e4e7;\n    }\n\n    .rack-footer {\n      border-top: 0.1vh solid rgba(255, 255, 255, 0.08);\n      background-color: #141415;\n      padding: 0.5vh 0.65vw;\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      font-size: max(10px, 1.15vh);\n      color: #9ca3af;\n      flex-shrink: 0;\n    }\n\n    /* ---- openStudio v2 additions: Channel Rack channel routing ---- */\n    .route-pip.on { background-color: #84cc16; border-color: rgba(255,255,255,0.35); }\n    .rack-sources {\n      flex-shrink: 0; max-height: 38%; overflow-y: auto;\n      border-top: 0.1vh solid rgba(255,255,255,0.08); background-color: #19191b;\n      padding: 0.5vh 0.55vw; display: flex; flex-direction: column; gap: 0.4vh;\n    }\n    .src-title { display: flex; justify-content: space-between; font-size: max(10px, 1.15vh); font-weight: 700; color: #e4e4e7; }\n    .src-title span { color: #84cc16; font-variant-numeric: tabular-nums; }\n    .src-row { display: flex; align-items: center; gap: 0.4vw; background: #262629; border: 0.1vh solid rgba(255,255,255,0.07); padding: 0.3vh 0.4vw; }\n    .src-row i { color: #9ca3af; font-size: max(11px, 1.2vh); }\n    .src-name { flex: 1; min-width: 0; font-size: max(10px, 1.15vh); font-weight: 600; color: #e4e4e7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .src-route { background: #141415; color: #e4e4e7; border: 0.1vh solid rgba(255,255,255,0.1); font-size: max(10px, 1.05vh); padding: 0.2vh 0.2vw; cursor: pointer; }\n    .src-route, .src-route * { cursor: pointer; }\n    .src-empty { font-size: max(10px, 1.1vh); color: #71717a; line-height: 1.5; }\n  \n    /* ---- Scaling: floors so strips, faders and buttons stay usable on small windows ---- */\n    .header-bar { min-height: 32px; }\n    .header-btn { min-width: 28px; min-height: 24px; padding: 3px 9px; }\n    .header-btn i { font-size: 13px; line-height: 1; }\n    .channel { width: max(54px, 4.5vw); min-width: max(54px, 4.5vw); }\n    .channel.is-master { width: max(64px, 5.4vw); min-width: max(64px, 5.4vw); }\n    .channel-vertical-label { width: max(18px, 1.3vw); }\n    .active-led { width: 8px; height: 8px; max-width: none; max-height: none; }\n    .mute-btn { width: 16px; height: 16px; max-width: none; max-height: none; }\n    .channel .mixer-fader { width: max(28px, 2.2vw); }\n    .channel .mixer-fader::-webkit-slider-runnable-track { width: max(4px, 0.32vw); }\n    .channel .mixer-fader::-webkit-slider-thumb { width: max(22px, 1.7vw); height: 14px; }\n    .channel .mixer-fader::-moz-range-track { width: max(4px, 0.32vw); }\n    .channel .mixer-fader::-moz-range-thumb { width: max(22px, 1.7vw); height: 14px; }\n    .pan-slider { height: 4px; }\n    .pan-slider::-webkit-slider-thumb { width: 8px; height: 14px; }\n    .slot-vst-select { min-height: 24px; padding: 3px 8px; }\n    .slot-gui-btn { min-height: 22px; padding: 2px 8px; }\n    .slot-led { width: 12px; height: 12px; max-width: none; max-height: none; }\n    .slot-param-item input[type=\"range\"] { height: 4px; }\n    .slot-param-item input[type=\"range\"]::-webkit-slider-thumb { width: 10px; height: 14px; }\n\u003c/style>\n\u003c/head>\n\u003cbody>\n  \u003cdiv class=\"custom-header\" id=\"custom-header\">\n    \u003cdiv class=\"header-bar\" data-wm-drag-handle=\"true\">\n      \u003cdiv class=\"header-title\">\n        \u003ci class=\"bi bi-sliders\">\u003c/i>\n        \u003cspan>openStudio.mixer\u003c/span>\n        \u003cspan class=\"header-meta\" id=\"active-channel-meta\">Master \u2022 100\u003c/span>\n      \u003c/div>\n      \u003cdiv class=\"header-actions\">\n        \u003cbutton type=\"button\" class=\"header-btn\" id=\"btn-add-channel\" title=\"Add channel\" aria-label=\"Add new channel\">\n          \u003ci class=\"bi bi-plus-lg\">\u003c/i>\n          \u003cspan>Channel\u003c/span>\n        \u003c/button>\n        \u003cbutton type=\"button\" class=\"header-btn\" id=\"btn-reset-faders\" title=\"Reset faders to 100\" aria-label=\"Reset all faders to the nominal value\">\n          \u003ci class=\"bi bi-arrow-counterclockwise\">\u003c/i>\n        \u003c/button>\n        \u003cbutton type=\"button\" class=\"header-btn\" id=\"btn-minimize\" title=\"Minimize / Restore\" aria-label=\"Minimize or restore window\">\n          \u003ci class=\"bi bi-dash-lg\" id=\"icon-minimize\">\u003c/i>\n        \u003c/button>\n        \u003cbutton type=\"button\" class=\"header-btn\" id=\"btn-maximize\" title=\"Expand / Restore\" aria-label=\"Expand or restore window\">\n          \u003ci class=\"bi bi-arrows-angle-expand\" id=\"icon-maximize\">\u003c/i>\n        \u003c/button>\n      \u003c/div>\n    \u003c/div>\n\n    \u003cdiv class=\"GUI-mixer\" id=\"mixer\">\n      \u003cdiv class=\"channels-strip\" id=\"channels-strip\">\u003c/div>\n\n      \u003caside class=\"effect-rack\" id=\"effect-rack\">\n        \u003cdiv class=\"rack-topbar\">\n          \u003cdiv class=\"rack-title\" id=\"rack-channel-name\">Mixer - Master\u003c/div>\n          \u003cspan class=\"rack-sub\" id=\"rack-slot-count\">0/10\u003c/span>\n        \u003c/div>\n        \u003cdiv class=\"rack-slots-list\" id=\"rack-slots-list\">\u003c/div>\n        \u003cdiv class=\"rack-sources\" id=\"rack-sources\">\u003c/div>\n        \u003cdiv class=\"rack-footer\">\n          \u003cspan id=\"rack-footer-status\">VST3 Rack\u003c/span>\n          \u003cspan id=\"rack-footer-channel\">Master\u003c/span>\n        \u003c/div>\n      \u003c/aside>\n    \u003c/div>\n  \u003c/div>\n\n  \u003cscript>\n    let OS;\n    try { OS = parent.OS; } catch (_) {}\n    if (!OS) { document.body.innerHTML = '\u003cdiv style=\"padding:20px;color:#f87171\">openStudio.mixer: unable to access the shared model.\u003c/div>'; throw new Error('openStudio: shared model not available'); }\n\n    // 0..100 internal -> 0..120 displayed (80 internal = 100 nominal)\n    const rawToDisplay = (raw) => Math.round((Number(raw) / 80) * 100);\n    const NUM_SLOTS = OS.NUM_SLOTS;\n    const esc = (v) => String(v).replace(/[&\u003c>\"]/g, (c) => ({ '&': '&amp;', '\u003c': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\n\n    // VST3 catalog populated by the host\n    let availableVst3 = [];\n\n    // Tracks live in the shared model (the same objects wired to the audio graph)\n    const channelsData = OS.mixer.tracks;\n\n    let selectedIndex = 0;\n\n    const channelsStrip = document.getElementById('channels-strip');\n    const rackChannelName = document.getElementById('rack-channel-name');\n    const rackSlotCount = document.getElementById('rack-slot-count');\n    const rackSlotsList = document.getElementById('rack-slots-list');\n    const rackFooterChannel = document.getElementById('rack-footer-channel');\n    const activeChannelMeta = document.getElementById('active-channel-meta');\n\n    function emitToHost(type, payload) {\n      OS.mixerEvent(type, payload);\n    }\n\n    window.setAvailableVst3 = function (pluginsCatalog) {\n      availableVst3 = Array.isArray(pluginsCatalog) ? pluginsCatalog : [];\n      renderEffectRack();\n    };\n\n    window.setChannelSlotVst3 = function (channelId, slotIndex, pluginData) {\n      const ch = channelsData.find((c) => c.id === channelId);\n      if (!ch || !ch.slots[slotIndex]) return;\n\n      if (!pluginData) {\n        ch.slots[slotIndex].pluginId = '';\n        ch.slots[slotIndex].params = [];\n      } else {\n        ch.slots[slotIndex].pluginId = pluginData.id;\n        ch.slots[slotIndex].bypassed = Boolean(pluginData.bypassed);\n        ch.slots[slotIndex].params = Array.isArray(pluginData.params) ? pluginData.params : [];\n      }\n\n      if (channelsData[selectedIndex]?.id === channelId) {\n        renderEffectRack();\n      }\n    };\n\n    window.addEventListener('message', (event) => {\n      const data = event.data;\n      if (!data) return;\n      if (data.type === 'vst3:catalog') {\n        window.setAvailableVst3(data.plugins);\n      } else if (data.type === 'vst3:slotUpdate') {\n        window.setChannelSlotVst3(data.channelId, data.slotIndex, data.plugin);\n      }\n    });\n\n    function updateHeaderMeta() {\n      const ch = channelsData[selectedIndex];\n      activeChannelMeta.textContent = `${ch.name} \u2022 ${rawToDisplay(ch.rawVolume)}`;\n    }\n\n    function selectChannel(idx) {\n      selectedIndex = idx;\n      document.querySelectorAll('.channel').forEach((el, i) => {\n        el.classList.toggle('selected', i === selectedIndex);\n      });\n      renderEffectRack();\n      updateHeaderMeta();\n      emitToHost('channel:select', { channelId: channelsData[idx].id });\n    }\n\n    function addChannel() {\n      OS.addMixerTrack();\n      selectedIndex = channelsData.length - 1;\n      renderChannels();\n      renderEffectRack();\n      updateHeaderMeta();\n      channelsStrip.scrollLeft = channelsStrip.scrollWidth;\n    }\n\n    function renderChannels() {\n      channelsStrip.innerHTML = '';\n\n      channelsData.forEach((ch, idx) => {\n        const channelEl = document.createElement('div');\n        channelEl.className = 'channel' +\n          (ch.isMaster ? ' is-master' : '') +\n          (ch.muted ? ' muted' : '') +\n          (idx === selectedIndex ? ' selected' : '');\n\n        const nSrc = OS.channels.filter((c) => c.track === ch.id).length;\n        channelEl.innerHTML = `\n          \u003cdiv class=\"channel-head\">\n            \u003cspan class=\"channel-num\">${ch.numLabel}\u003c/span>\n            \u003cdiv class=\"channel-routing-bars\" title=\"${nSrc} sources from the Channel Rack\">\n              \u003cspan class=\"route-pip ${nSrc > 0 ? 'on' : ''}\">\u003c/span>\n              \u003cspan class=\"route-pip ${nSrc > 1 ? 'on' : ''}\">\u003c/span>\n            \u003c/div>\n          \u003c/div>\n          \u003cdiv class=\"channel-body\">\n            \u003cdiv class=\"channel-vertical-label\">\n              \u003cspan class=\"active-led\" title=\"Active\">\u003c/span>\n              \u003cdiv class=\"vertical-name-wrap\">\n                \u003cspan class=\"vertical-name\" title=\"${ch.name}\">${ch.name}\u003c/span>\n              \u003c/div>\n            \u003c/div>\n            \u003cdiv class=\"fader-column\">\n              \u003cdiv class=\"fader-scale\" aria-hidden=\"true\">\n                \u003cdiv class=\"tick\" style=\"bottom: 100%;\">\u003cspan>120\u003c/span>\u003c/div>\n                \u003cdiv class=\"tick zero-db\" style=\"bottom: 80%;\">\u003cspan>100\u003c/span>\u003c/div>\n                \u003cdiv class=\"tick\" style=\"bottom: 60%;\">\u003cspan>75\u003c/span>\u003c/div>\n                \u003cdiv class=\"tick\" style=\"bottom: 40%;\">\u003cspan>50\u003c/span>\u003c/div>\n                \u003cdiv class=\"tick\" style=\"bottom: 20%;\">\u003cspan>25\u003c/span>\u003c/div>\n                \u003cdiv class=\"tick\" style=\"bottom: 0%;\">\u003cspan>0\u003c/span>\u003c/div>\n              \u003c/div>\n              \u003cinput type=\"range\" class=\"mixer-fader\" min=\"0\" max=\"100\" value=\"${ch.rawVolume}\" aria-label=\"${ch.name}\">\n            \u003c/div>\n          \u003c/div>\n          \u003cdiv class=\"channel-foot\">\n            \u003cspan class=\"channel-value\">${rawToDisplay(ch.rawVolume)}\u003c/span>\n            \u003cinput type=\"range\" class=\"pan-slider\" min=\"-50\" max=\"50\" value=\"${ch.pan}\" title=\"Pan: ${ch.pan}\" aria-label=\"Pan ${ch.name}\">\n            \u003cbutton type=\"button\" class=\"mute-btn ${ch.muted ? 'muted' : ''}\" title=\"Mute / Unmute\" aria-label=\"Mute ${ch.name}\">\u003c/button>\n          \u003c/div>\n        `;\n\n        channelEl.addEventListener('mousedown', () => {\n          if (selectedIndex !== idx) {\n            selectChannel(idx);\n          }\n        });\n\n        const muteBtn = channelEl.querySelector('.mute-btn');\n        muteBtn.addEventListener('click', (e) => {\n          e.stopPropagation();\n          ch.muted = !ch.muted;\n          channelEl.classList.toggle('muted', ch.muted);\n          muteBtn.classList.toggle('muted', ch.muted);\n          emitToHost('channel:mute', { channelId: ch.id, muted: ch.muted });\n        });\n\n        const panSlider = channelEl.querySelector('.pan-slider');\n        panSlider.addEventListener('input', (e) => {\n          ch.pan = Number(e.target.value);\n          panSlider.title = `Pan: ${ch.pan}`;\n          emitToHost('channel:pan', { channelId: ch.id, pan: ch.pan });\n        });\n        panSlider.addEventListener('dblclick', () => {\n          ch.pan = 0;\n          panSlider.value = 0;\n          panSlider.title = 'Pan: 0';\n          emitToHost('channel:pan', { channelId: ch.id, pan: 0 });\n        });\n\n        const fader = channelEl.querySelector('.mixer-fader');\n        const valEl = channelEl.querySelector('.channel-value');\n\n        fader.addEventListener('input', (e) => {\n          ch.rawVolume = Number(e.target.value);\n          valEl.textContent = rawToDisplay(ch.rawVolume);\n          if (selectedIndex === idx) updateHeaderMeta();\n          emitToHost('channel:volume', { channelId: ch.id, raw: ch.rawVolume, scaled: rawToDisplay(ch.rawVolume) });\n        });\n\n        fader.addEventListener('dblclick', () => {\n          ch.rawVolume = 80;\n          fader.value = 80;\n          valEl.textContent = rawToDisplay(80);\n          if (selectedIndex === idx) updateHeaderMeta();\n          emitToHost('channel:volume', { channelId: ch.id, raw: 80, scaled: 100 });\n        });\n\n        channelsStrip.appendChild(channelEl);\n      });\n    }\n\n    const rackSources = document.getElementById('rack-sources');\n    function renderSources() {\n      const ch = channelsData[selectedIndex];\n      const srcs = OS.channels.filter((c) => c.track === ch.id);\n      const opts = (sel) => channelsData.map((t) => `\u003coption value=\"${t.id}\" ${t.id === sel ? 'selected' : ''}>${t.isMaster ? 'Master' : 'FX ' + esc(t.numLabel)}\u003c/option>`).join('');\n      rackSources.innerHTML =\n        `\u003cdiv class=\"src-title\">\u003cspan style=\"color:inherit\">Sources \u2192 ${esc(ch.name)}\u003c/span>\u003cspan>${srcs.length}\u003c/span>\u003c/div>` +\n        (srcs.length\n          ? srcs.map((c) => `\u003cdiv class=\"src-row\">\u003ci class=\"bi ${c.kind === 'sample' ? 'bi-soundwave' : 'bi-music-note-beamed'}\">\u003c/i>\u003cspan class=\"src-name\" title=\"${esc(c.name)}\">${esc(c.name)}\u003c/span>\u003cselect class=\"src-route\" data-cid=\"${c.id}\" title=\"Re-route\">${opts(c.track)}\u003c/select>\u003c/div>`).join('')\n          : '\u003cdiv class=\"src-empty\">No Channel Rack channel is routed to this track.\u003c/div>');\n      rackSources.querySelectorAll('.src-route').forEach((sel) => {\n        sel.addEventListener('change', () => OS.setChannelTrack(Number(sel.dataset.cid), sel.value));\n      });\n    }\n\n    let renderEffectRack = function renderEffectRackBase() {\n      const ch = channelsData[selectedIndex];\n      rackChannelName.textContent = `Mixer - ${ch.name}`;\n      rackFooterChannel.textContent = ch.name;\n\n      const loadedCount = ch.slots.filter((s) => Boolean(s.pluginId)).length;\n      rackSlotCount.textContent = `${loadedCount}/${NUM_SLOTS}`;\n\n      rackSlotsList.innerHTML = '';\n\n      ch.slots.forEach((slot, sIdx) => {\n        const hasPlugin = Boolean(slot.pluginId);\n        const isActive = hasPlugin && !slot.bypassed;\n\n        const rowEl = document.createElement('div');\n        rowEl.className = 'rack-slot-row';\n\n        const optionsHtml = [\n          `\u003coption value=\"\">Slot ${sIdx + 1}\u003c/option>`,\n          ...availableVst3.map((vst) => {\n            const sel = vst.id === slot.pluginId ? 'selected' : '';\n            return `\u003coption value=\"${vst.id}\" ${sel}>${vst.name}\u003c/option>`;\n          })\n        ].join('');\n\n        rowEl.innerHTML = `\n          \u003cdiv class=\"slot-select-wrap ${hasPlugin ? 'has-plugin' : ''} ${slot.bypassed ? 'bypassed' : ''}\">\n            \u003cselect class=\"slot-vst-select\" aria-label=\"Slot ${sIdx + 1} of ${ch.name}\">${optionsHtml}\u003c/select>\n            \u003cbutton type=\"button\" class=\"slot-gui-btn\" data-open-gui title=\"Open VST3\" ${hasPlugin ? '' : 'disabled'}>\n              \u003ci class=\"bi bi-sliders\">\u003c/i>\n            \u003c/button>\n          \u003c/div>\n          \u003cbutton type=\"button\" class=\"slot-led ${isActive ? 'on' : ''}\" title=\"Enable / Bypass slot ${sIdx + 1}\" aria-label=\"LED Slot ${sIdx + 1}\">\u003c/button>\n        `;\n\n        const selectEl = rowEl.querySelector('.slot-vst-select');\n        selectEl.addEventListener('change', (e) => {\n          const chosenId = e.target.value;\n          const catalogItem = availableVst3.find((v) => v.id === chosenId);\n          slot.pluginId = chosenId;\n          slot.bypassed = false;\n          slot.params = catalogItem && Array.isArray(catalogItem.params)\n            ? catalogItem.params.map((p) => ({ ...p }))\n            : [];\n          renderEffectRack();\n          emitToHost('vst3:slotSelect', {\n            channelId: ch.id,\n            slotIndex: sIdx,\n            pluginId: chosenId || null\n          });\n        });\n\n        const guiBtn = rowEl.querySelector('[data-open-gui]');\n        guiBtn.addEventListener('click', () => {\n          if (!slot.pluginId) return;\n          OS.openGui(ch.id, sIdx);\nemitToHost('vst3:openEditor', {\n            channelId: ch.id,\n            slotIndex: sIdx,\n            pluginId: slot.pluginId\n          });\n        });\n\n        const ledBtn = rowEl.querySelector('.slot-led');\n        ledBtn.addEventListener('click', () => {\n          if (!slot.pluginId) return;\n          slot.bypassed = !slot.bypassed;\n          renderEffectRack();\n          emitToHost('vst3:slotBypass', {\n            channelId: ch.id,\n            slotIndex: sIdx,\n            pluginId: slot.pluginId,\n            bypassed: slot.bypassed\n          });\n        });\n\n        rackSlotsList.appendChild(rowEl);\n\n        // If the host provided parameters for this VST3, show them right below the slot\n        if (hasPlugin && Array.isArray(slot.params) && slot.params.length > 0) {\n          const paramsBox = document.createElement('div');\n          paramsBox.className = 'slot-params-box';\n          if (slot.bypassed) paramsBox.style.opacity = '0.45';\n\n          paramsBox.innerHTML = slot.params.map((p, pIdx) => `\n            \u003cdiv class=\"slot-param-item\">\n              \u003cdiv class=\"slot-param-head\">\n                \u003cspan>${p.name}\u003c/span>\n                \u003cspan data-p-val=\"${pIdx}\">${p.value}${p.unit ?? ''}\u003c/span>\n              \u003c/div>\n              \u003cinput type=\"range\" min=\"${p.min ?? 0}\" max=\"${p.max ?? 100}\" value=\"${p.value}\" data-p-idx=\"${pIdx}\">\n            \u003c/div>\n          `).join('');\n\n          paramsBox.querySelectorAll('input[type=\"range\"]').forEach((slider) => {\n            slider.addEventListener('input', (e) => {\n              const pIdx = Number(e.target.dataset.pIdx);\n              const param = slot.params[pIdx];\n              const val = Number(e.target.value);\n              param.value = val;\n              const readout = paramsBox.querySelector(`[data-p-val=\"${pIdx}\"]`);\n              if (readout) readout.textContent = `${val}${param.unit ?? ''}`;\n              emitToHost('vst3:param', {\n                channelId: ch.id,\n                slotIndex: sIdx,\n                pluginId: slot.pluginId,\n                paramId: param.id ?? pIdx,\n                value: val\n              });\n            });\n          });\n\n          rackSlotsList.appendChild(paramsBox);\n        }\n      });\n    };\n\n    const _renderEffectRack = renderEffectRack;\n    renderEffectRack = function () { _renderEffectRack(); renderSources(); };\n\n    // Convenient horizontal scroll also with the vertical wheel on the channel strip\n    channelsStrip.addEventListener('wheel', (e) => {\n      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {\n        channelsStrip.scrollLeft += e.deltaY;\n      }\n    }, { passive: true });\n\n    document.getElementById('btn-add-channel').addEventListener('click', addChannel);\n\n    document.getElementById('btn-reset-faders').addEventListener('click', () => {\n      channelsData.forEach((ch) => {\n        ch.rawVolume = 80;\n        ch.pan = 0;\n        emitToHost('channel:volume', { channelId: ch.id, raw: 80, scaled: 100 });\n        emitToHost('channel:pan', { channelId: ch.id, pan: 0 });\n      });\n      renderChannels();\n      updateHeaderMeta();\n    });\n\n\n    // Updates from the shared model (new tracks, routing from the Channel Rack)\n    OS.on('mixer-structure', () => { renderChannels(); renderEffectRack(); updateHeaderMeta(); });\n    OS.on('channels', () => { renderChannels(); renderSources(); });\n\n    renderChannels();\n    renderEffectRack();\n    updateHeaderMeta();\n  \u003c/script>\n\u003c/body>\n\u003c/html>";
+  const CHANNEL_RACK_HTML = "\u003c!DOCTYPE html>\n\u003chtml lang=\"en\">\n\u003chead>\n  \u003cmeta charset=\"UTF-8\">\n  \u003ctitle>openStudio.rack\u003c/title>\n  \u003clink rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n  \u003clink rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n  \u003clink href=\"https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap\" rel=\"stylesheet\">\n  \u003clink rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css\">\n  \u003cstyle>\n    *, *::before, *::after {\n      box-sizing: border-box;\n      cursor: default;\n      font-family: 'DM Sans', sans-serif;\n      -webkit-user-select: none; /* Safari / iOS */\n      -ms-user-select: none;     /* Edge / IE */\n      user-select: none;\n    }\n\n    html, body {\n      margin: 0;\n      padding: 0;\n      width: 100vw;\n      height: 100vh;\n      background-color: transparent;\n      color: #ffffff;\n      overflow: hidden;\n    }\n\n    .custom-header {\n      width: 100vw;\n      height: 100vh;\n      padding: 0.9vh 0.9vw;\n      background-color: #141415;\n      display: flex;\n      flex-direction: column;\n      gap: 0.8vh;\n      position: relative;\n    }\n\n    .custom-header.is-minimized {\n      display: none !important;\n    }\n\n    .custom-header.is-dragover {\n      outline: 0.15vh dashed rgba(255, 255, 255, 0.35);\n      outline-offset: -0.3vh;\n    }\n\n    .header-bar {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      padding: 0.55vh 0.9vw;\n      background-color: #1f1f20;\n      border: 0.1vh solid rgba(255, 255, 255, 0.08);\n      flex-shrink: 0;\n      gap: 0.6vw;\n    }\n\n    .header-title {\n      font-size: max(11px, 1.45vh);\n      font-weight: 600;\n      color: #e4e4e7;\n      display: flex;\n      align-items: center;\n      gap: 0.7vw;\n      min-width: 0;\n    }\n\n    .header-meta {\n      font-size: max(11px, 1.2vh);\n      font-weight: 500;\n      color: #9ca3af;\n      font-variant-numeric: tabular-nums;\n      white-space: nowrap;\n      overflow: hidden;\n      text-overflow: ellipsis;\n    }\n\n    .header-actions {\n      display: flex;\n      align-items: center;\n      gap: 0.45vw;\n      flex-shrink: 0;\n    }\n\n    .header-btn {\n      background-color: #262629;\n      color: #ffffff;\n      border: 0.1vh solid #262629;\n      padding: 0.4vh 0.75vw;\n      font-size: max(11px, 1.35vh);\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      gap: 0.35vw;\n      cursor: pointer;\n    }\n\n    .header-btn span {\n      font-size: max(11px, 1.15vh);\n      font-weight: 600;\n      cursor: pointer;\n    }\n\n    .header-btn:hover {\n      background-color: #323237;\n      border-color: #323237;\n    }\n\n    .header-btn.is-active {\n      background-color: #323237;\n      border-color: rgba(255, 255, 255, 0.35);\n    }\n\n    .header-btn i {\n      cursor: pointer;\n    }\n\n    .GUI-ChannelRack {\n      flex: 1;\n      min-height: 0;\n      display: flex;\n      flex-direction: column;\n      justify-content: space-between;\n      gap: 0.8vh;\n    }\n\n    .rack-instruments {\n      flex: 1;\n      min-height: 0;\n      overflow-y: auto;\n      display: flex;\n      flex-direction: column;\n      gap: 0.5vh;\n    }\n\n    .rack-instruments.is-dragover {\n      background-color: rgba(255, 255, 255, 0.03);\n      border: 0.1vh dashed rgba(255, 255, 255, 0.28);\n    }\n\n    .instrument-item {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      padding: 0.45vh 0.75vw;\n      background-color: #1f1f20;\n      border: 0.1vh solid rgba(255, 255, 255, 0.08);\n      gap: 0.7vw;\n      flex-shrink: 0;\n      cursor: pointer;\n    }\n\n    .instrument-item:hover {\n      background-color: #262629;\n      border-color: rgba(255, 255, 255, 0.16);\n    }\n\n    .instrument-item.is-selected {\n      background-color: #262629;\n      border-color: rgba(255, 255, 255, 0.34);\n    }\n\n    .instrument-item.is-muted .instrument-info {\n      opacity: 0.48;\n    }\n\n    .instrument-info {\n      display: flex;\n      align-items: center;\n      gap: 0.5vw;\n      min-width: 95px;\n      max-width: 24vw;\n      flex: 0 1 200px;\n      cursor: pointer;\n    }\n\n    .instrument-name {\n      font-size: max(11px, 1.22vh);\n      font-weight: 600;\n      color: #ffffff;\n      white-space: nowrap;\n      overflow: hidden;\n      text-overflow: ellipsis;\n      cursor: pointer;\n    }\n\n    .instrument-meta {\n      font-size: max(10px, 1.05vh);\n      color: #9ca3af;\n      font-variant-numeric: tabular-nums;\n      white-space: nowrap;\n      cursor: pointer;\n    }\n\n    /* Inline 16-Step Sequencer */\n    .step-sequencer {\n      display: flex;\n      align-items: center;\n      gap: 0.22vw;\n      flex: 1;\n      min-width: 0;\n      justify-content: flex-start;\n      overflow-x: auto;\n      padding: 0.1vh 0;\n      cursor: default;\n    }\n\n    .step-pad {\n      width: 1.55vw;\n      min-width: 14px;\n      height: 2.3vh;\n      min-height: 18px;\n      background-color: #141415;\n      border: 0.1vh solid rgba(255, 255, 255, 0.1);\n      padding: 0;\n      cursor: pointer;\n      flex-shrink: 0;\n      position: relative;\n    }\n\n    .step-pad.is-beat-start {\n      margin-left: 0.22vw;\n    }\n\n    .step-pad:first-child {\n      margin-left: 0;\n    }\n\n    .step-pad:hover {\n      border-color: rgba(255, 255, 255, 0.28);\n      background-color: #262629;\n    }\n\n    .step-pad.is-active {\n      background-color: #e4e4e7;\n      border-color: #ffffff;\n    }\n\n    .instrument-actions {\n      display: flex;\n      align-items: center;\n      gap: 0.3vw;\n      flex-shrink: 0;\n    }\n\n    .instrument-btn {\n      background-color: #262629;\n      color: #e4e4e7;\n      border: 0.1vh solid rgba(255, 255, 255, 0.08);\n      padding: 0.28vh 0.48vw;\n      font-size: max(11px, 1.15vh);\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      cursor: pointer;\n    }\n\n    .instrument-btn:hover {\n      background-color: #323237;\n      border-color: rgba(255, 255, 255, 0.18);\n      color: #ffffff;\n    }\n\n    .instrument-btn.is-active {\n      background-color: #323237;\n      border-color: rgba(255, 255, 255, 0.36);\n      color: #ffffff;\n    }\n\n    .instrument-btn i {\n      cursor: pointer;\n    }\n\n    .rack-footer-bar {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      gap: 0.6vw;\n      flex-shrink: 0;\n    }\n\n    .add-instrument-btn {\n      flex-shrink: 0;\n      background-color: #262629;\n      color: #ffffff;\n      border: 0.1vh solid rgba(255, 255, 255, 0.1);\n      padding: 0.45vh 0.85vw;\n      font-size: max(11px, 1.25vh);\n      font-weight: 600;\n      display: inline-flex;\n      align-items: center;\n      gap: 0.45vw;\n      cursor: pointer;\n    }\n\n    .add-instrument-btn:hover {\n      background-color: #323237;\n      border-color: rgba(255, 255, 255, 0.18);\n    }\n\n    .add-instrument-btn i,\n    .add-instrument-btn span {\n      cursor: pointer;\n    }\n\n    /* Floating Draggable Sample Inspector Window */\n    .sample-inspector {\n      display: none;\n      position: fixed;\n      top: 6vh;\n      left: 4vw;\n      width: min(640px, 92vw);\n      max-height: 84vh;\n      overflow-y: auto;\n      flex-direction: column;\n      gap: 0.65vh;\n      padding: 0.65vh 0.8vw;\n      background-color: #1f1f20;\n      border: 0.1vh solid rgba(255, 255, 255, 0.22);\n      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);\n      z-index: 500;\n    }\n\n    .sample-inspector.is-open {\n      display: flex;\n    }\n\n    .sample-inspector.is-dragging {\n      border-color: rgba(255, 255, 255, 0.42);\n    }\n\n    .inspector-head {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      gap: 0.6vw;\n      padding: 0.25vh 0.2vw;\n      background-color: #262629;\n      border: 0.1vh solid rgba(255, 255, 255, 0.08);\n      cursor: move;\n    }\n\n    .inspector-title-wrap {\n      display: flex;\n      align-items: center;\n      gap: 0.5vw;\n      min-width: 0;\n      cursor: move;\n      padding-left: 0.35vw;\n    }\n\n    .inspector-title-wrap i,\n    .inspector-name,\n    .inspector-info {\n      cursor: move;\n    }\n\n    .inspector-name {\n      font-size: max(11px, 1.25vh);\n      font-weight: 600;\n      color: #ffffff;\n      white-space: nowrap;\n      overflow: hidden;\n      text-overflow: ellipsis;\n    }\n\n    .inspector-info {\n      font-size: max(10px, 1.1vh);\n      color: #9ca3af;\n      font-variant-numeric: tabular-nums;\n      white-space: nowrap;\n    }\n\n    .inspector-toolbar {\n      display: flex;\n      align-items: center;\n      gap: 0.35vw;\n      flex-wrap: wrap;\n      cursor: default;\n    }\n\n    .tool-btn {\n      background-color: #1f1f20;\n      color: #e4e4e7;\n      border: 0.1vh solid rgba(255, 255, 255, 0.1);\n      padding: 0.28vh 0.55vw;\n      font-size: max(11px, 1.15vh);\n      font-weight: 500;\n      display: inline-flex;\n      align-items: center;\n      gap: 0.3vw;\n      cursor: pointer;\n    }\n\n    .tool-btn:hover {\n      background-color: #323237;\n      border-color: rgba(255, 255, 255, 0.18);\n      color: #ffffff;\n    }\n\n    .tool-btn.is-active {\n      background-color: #323237;\n      border-color: rgba(255, 255, 255, 0.38);\n      color: #ffffff;\n    }\n\n    .tool-btn i,\n    .tool-btn span {\n      cursor: pointer;\n    }\n\n    .inspector-controls {\n      display: grid;\n      grid-template-columns: repeat(5, minmax(0, 1fr));\n      gap: 0.55vh 0.7vw;\n    }\n\n    .param-cell {\n      background-color: #141415;\n      border: 0.1vh solid rgba(255, 255, 255, 0.08);\n      padding: 0.4vh 0.55vw;\n      display: flex;\n      flex-direction: column;\n      gap: 0.25vh;\n    }\n\n    .param-top {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      font-size: max(10px, 1.05vh);\n      color: #9ca3af;\n    }\n\n    .param-val {\n      color: #e4e4e7;\n      font-variant-numeric: tabular-nums;\n      font-weight: 600;\n    }\n\n    .param-slider {\n      width: 100%;\n      height: 0.4vh;\n      accent-color: #e4e4e7;\n      background-color: #262629;\n      cursor: pointer;\n      margin: 0.15vh 0;\n    }\n\n    .inspector-wave-box {\n      position: relative;\n      height: 7.2vh;\n      background-color: #141415;\n      border: 0.1vh solid rgba(255, 255, 255, 0.08);\n      cursor: crosshair;\n      overflow: hidden;\n      flex-shrink: 0;\n    }\n\n    .inspector-wave-canvas {\n      width: 100%;\n      height: 100%;\n      display: block;\n      cursor: crosshair;\n    }\n\n    .inspector-wave-tag {\n      position: absolute;\n      bottom: 0.3vh;\n      right: 0.5vw;\n      font-size: max(10px, 1.05vh);\n      color: #9ca3af;\n      font-variant-numeric: tabular-nums;\n      pointer-events: none;\n    }\n\n    @media (max-width: 640px) {\n      .inspector-controls {\n        grid-template-columns: repeat(2, minmax(0, 1fr));\n      }\n      .instrument-info {\n        max-width: 120px;\n        min-width: 75px;\n      }\n    }\n  \n    /* ---- openStudio v2 additions ---- */\n    .rack-select {\n      background-color: #262629; color: #fff; border: 0.1vh solid rgba(255,255,255,0.12);\n      font-size: max(11px, 1.2vh); font-weight: 600; padding: 0.3vh 0.5vw; max-width: 14vw; cursor: pointer;\n    }\n    .rack-select, .rack-select * { cursor: pointer; }\n    .page-nav { display: inline-flex; align-items: center; gap: 0.3vw; }\n    .instrument-item.is-picked { border-left: 0.35vh solid #84cc16; }\n    .step-pad.is-now { outline: 0.15vh solid #84cc16; outline-offset: -0.15vh; }\n    .step-pad.is-active.is-now { background-color: #bef264; }\n    .fx-select {\n      background-color: #141415; color: #e4e4e7; border: 0.1vh solid rgba(255,255,255,0.1);\n      font-size: max(10px, 1.1vh); padding: 0.25vh 0.3vw; max-width: 6.2vw; cursor: pointer;\n    }\n    .fx-select, .fx-select * { cursor: pointer; }\n    .rack-empty { color: #71717a; font-size: max(11px, 1.3vh); padding: 2vh 1vw; line-height: 1.6; }\n    .rack-footer-bar { justify-content: flex-start; gap: 0.6vw; }\n    /* Native scrolling: .rack-instruments is the one scroll container (native scrollbars).\n       Name column and buttons stay pinned (sticky) while the steps scroll under them. */\n    .rack-instruments { overflow: auto; color-scheme: dark; }\n    .instrument-item { width: max-content; min-width: 100%; padding-left: 0; padding-right: 0; }\n    .instrument-info { position: sticky; left: 0; z-index: 2; background: inherit; align-self: stretch; padding-left: 0.75vw; }\n    .instrument-actions { position: sticky; right: 0; z-index: 2; background: inherit; align-self: stretch; padding-left: 0.35vw; padding-right: 0.75vw; }\n    .instrument-item.is-muted .instrument-info { opacity: 1; }\n    .instrument-item.is-muted .instrument-info > * { opacity: 0.48; }\n    .step-sequencer { overflow: visible; flex: 0 0 auto; }\n    .step-pad.is-bar-start { margin-left: 0.7vw; border-left-color: rgba(255,255,255,0.3); }\n    .step-pad.is-beyond:not(.is-active) { opacity: 0.55; }\n    .tool-btn.wave-btn { min-width: 7vw; justify-content: center; }\n    .no-os { padding: 20px; color: #f87171; font-size: 14px; }\n\n    /* ---- Scaling: floors so controls never become unreadable / untappable ---- */\n    .header-bar { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }\n    .header-btn { min-width: 28px; min-height: 24px; padding: 3px 9px; }\n    .header-btn i, .instrument-btn i, .tool-btn i, .add-instrument-btn i { font-size: 13px; line-height: 1; }\n    .rack-select { min-height: 24px; padding: 2px 8px; max-width: 220px; }\n    .fx-select { min-height: 24px; padding: 2px 6px; max-width: 110px; }\n    .instrument-item { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }\n    .instrument-info { min-width: 120px; }\n    .instrument-btn { min-width: 26px; min-height: 24px; padding: 2px 6px; }\n    .step-pad { min-width: 18px; min-height: 22px; }\n    .tool-btn { min-height: 24px; padding: 3px 10px; }\n    .tool-btn.wave-btn { min-width: 84px; }\n    .add-instrument-btn { min-height: 28px; padding: 4px 12px; }\n    .param-cell { padding: 5px 8px; gap: 4px; }\n    .param-slider { height: 16px; margin: 2px 0; }\n    .inspector-wave-box { min-height: 56px; }\n    .sample-inspector { min-width: 520px; }\n\u003c/style>\n\u003c/head>\n\u003cbody>\n  \u003cdiv class=\"custom-header\" id=\"custom-header\">\n    \u003cdiv class=\"header-bar\" data-wm-drag-handle=\"true\">\n      \u003cdiv class=\"header-title\">\n        \u003ci class=\"bi bi-ui-radios-grid\">\u003c/i>\n        \u003cspan>openStudio.rack\u003c/span>\n        \u003cselect class=\"rack-select\" id=\"pat-select\" title=\"Selected pattern\" aria-label=\"Pattern\">\u003c/select>\n        \u003cbutton type=\"button\" class=\"header-btn\" id=\"btn-pat-add\" title=\"New pattern\" aria-label=\"New pattern\">\u003ci class=\"bi bi-plus-lg\">\u003c/i>\u003c/button>\n        \u003cspan class=\"header-meta\" id=\"active-channel-meta\">---\u003c/span>\n      \u003c/div>\n      \u003cdiv class=\"header-actions\">\n        \u003cspan class=\"page-nav\" title=\"Jump through the step sequencer bar by bar\">\n          \u003cbutton type=\"button\" class=\"header-btn\" id=\"btn-page-prev\" aria-label=\"Previous bar\">\u003ci class=\"bi bi-chevron-left\">\u003c/i>\u003c/button>\n          \u003cspan class=\"header-meta\" id=\"page-label\">Bar 1\u003c/span>\n          \u003cbutton type=\"button\" class=\"header-btn\" id=\"btn-page-next\" aria-label=\"Next bar\">\u003ci class=\"bi bi-chevron-right\">\u003c/i>\u003c/button>\n        \u003c/span>\n        \u003cbutton type=\"button\" class=\"header-btn\" id=\"btn-minimize\" title=\"Minimize\" aria-label=\"Minimize window\">\u003ci class=\"bi bi-dash-lg\">\u003c/i>\u003c/button>\n        \u003cbutton type=\"button\" class=\"header-btn\" id=\"btn-maximize\" title=\"Expand / Restore\" aria-label=\"Expand or restore window\">\u003ci class=\"bi bi-arrows-angle-expand\" id=\"icon-maximize\">\u003c/i>\u003c/button>\n      \u003c/div>\n    \u003c/div>\n\n    \u003cdiv class=\"GUI-ChannelRack\" id=\"mixer\">\n      \u003cdiv class=\"rack-instruments\" id=\"rack-instruments\">\u003c/div>\n\n      \u003cdiv class=\"sample-inspector\" id=\"sample-inspector\" role=\"dialog\" aria-label=\"Sample inspector\" aria-hidden=\"true\">\n        \u003cdiv class=\"inspector-head\" id=\"inspector-drag-handle\">\n          \u003cdiv class=\"inspector-title-wrap\">\n            \u003ci class=\"bi bi-soundwave\">\u003c/i>\n            \u003cspan class=\"inspector-name\" id=\"inspector-name\">Sample\u003c/span>\n            \u003cspan class=\"inspector-info\" id=\"inspector-info\">---\u003c/span>\n          \u003c/div>\n          \u003cdiv class=\"inspector-toolbar\" id=\"inspector-toolbar\">\n            \u003cbutton type=\"button\" class=\"tool-btn\" id=\"btn-sample-play\" title=\"Preview / Stop sample\">\n              \u003ci class=\"bi bi-play-fill\" id=\"icon-sample-play\">\u003c/i>\n              \u003cspan id=\"label-sample-play\">Preview\u003c/span>\n            \u003c/button>\n            \u003cbutton type=\"button\" class=\"tool-btn wave-btn\" id=\"btn-wave\" title=\"Synth waveform\" style=\"display:none\">\u003ci class=\"bi bi-activity\">\u003c/i>\u003cspan id=\"label-wave\">Saw\u003c/span>\u003c/button>\n            \u003cbutton type=\"button\" class=\"tool-btn\" id=\"btn-sample-loop\" title=\"Loop\">\n              \u003ci class=\"bi bi-repeat\">\u003c/i>\n              \u003cspan>Loop\u003c/span>\n            \u003c/button>\n            \u003cbutton type=\"button\" class=\"tool-btn\" id=\"btn-sample-reverse\" title=\"Reverse direction\">\n              \u003ci class=\"bi bi-arrow-left-right\">\u003c/i>\n              \u003cspan>Reverse\u003c/span>\n            \u003c/button>\n            \u003cbutton type=\"button\" class=\"tool-btn\" id=\"btn-sample-normalize\" title=\"Normalize level\">\n              \u003ci class=\"bi bi-bar-chart-steps\">\u003c/i>\n              \u003cspan>Normalize\u003c/span>\n            \u003c/button>\n            \u003cbutton type=\"button\" class=\"tool-btn\" id=\"btn-sample-replace\" title=\"Replace audio file\">\n              \u003ci class=\"bi bi-folder2-open\">\u003c/i>\n              \u003cspan>File\u003c/span>\n            \u003c/button>\n            \u003cbutton type=\"button\" class=\"tool-btn\" id=\"btn-sample-reset\" title=\"Reset parameters\">\n              \u003ci class=\"bi bi-arrow-counterclockwise\">\u003c/i>\n              \u003cspan>Reset\u003c/span>\n            \u003c/button>\n            \u003cbutton type=\"button\" class=\"tool-btn\" id=\"btn-sample-close\" title=\"Close window\" aria-label=\"Close sample window\">\n              \u003ci class=\"bi bi-x-lg\">\u003c/i>\n            \u003c/button>\n          \u003c/div>\n        \u003c/div>\n\n        \u003cdiv class=\"inspector-controls\">\n          \u003cdiv class=\"param-cell\">\n            \u003cdiv class=\"param-top\">\n              \u003cspan>VOL\u003c/span>\n              \u003cspan class=\"param-val\" id=\"val-vol\">100%\u003c/span>\n            \u003c/div>\n            \u003cinput type=\"range\" class=\"param-slider\" id=\"slider-vol\" min=\"0\" max=\"150\" value=\"100\">\n          \u003c/div>\n\n          \u003cdiv class=\"param-cell\">\n            \u003cdiv class=\"param-top\">\n              \u003cspan>PAN\u003c/span>\n              \u003cspan class=\"param-val\" id=\"val-pan\">C\u003c/span>\n            \u003c/div>\n            \u003cinput type=\"range\" class=\"param-slider\" id=\"slider-pan\" min=\"-100\" max=\"100\" value=\"0\">\n          \u003c/div>\n\n          \u003cdiv class=\"param-cell\">\n            \u003cdiv class=\"param-top\">\n              \u003cspan>PITCH\u003c/span>\n              \u003cspan class=\"param-val\" id=\"val-pitch\">0 st\u003c/span>\n            \u003c/div>\n            \u003cinput type=\"range\" class=\"param-slider\" id=\"slider-pitch\" min=\"-12\" max=\"12\" value=\"0\">\n          \u003c/div>\n\n          \u003cdiv class=\"param-cell\">\n            \u003cdiv class=\"param-top\">\n              \u003cspan>START\u003c/span>\n              \u003cspan class=\"param-val\" id=\"val-start\">0%\u003c/span>\n            \u003c/div>\n            \u003cinput type=\"range\" class=\"param-slider\" id=\"slider-start\" min=\"0\" max=\"95\" value=\"0\">\n          \u003c/div>\n\n          \u003cdiv class=\"param-cell\">\n            \u003cdiv class=\"param-top\">\n              \u003cspan>LENGTH\u003c/span>\n              \u003cspan class=\"param-val\" id=\"val-length\">100%\u003c/span>\n            \u003c/div>\n            \u003cinput type=\"range\" class=\"param-slider\" id=\"slider-length\" min=\"5\" max=\"100\" value=\"100\">\n          \u003c/div>\n        \u003c/div>\n\n        \u003cdiv class=\"inspector-wave-box\" id=\"inspector-wave-box\" title=\"Click to set Start\">\n          \u003ccanvas class=\"inspector-wave-canvas\" id=\"inspector-wave-canvas\">\u003c/canvas>\n          \u003cspan class=\"inspector-wave-tag\" id=\"inspector-wave-tag\">0.00s\u003c/span>\n        \u003c/div>\n      \u003c/div>\n\n      \u003cdiv class=\"rack-footer-bar\">\n        \u003cbutton type=\"button\" class=\"add-instrument-btn\" id=\"btn-add-instrument\" title=\"Add instrument (synth)\" aria-label=\"Add instrument\">\u003ci class=\"bi bi-plus-lg\">\u003c/i>\u003cspan>Instrument\u003c/span>\u003c/button>\n        \u003cbutton type=\"button\" class=\"add-instrument-btn\" id=\"btn-add-sample\" title=\"Add sample (or drag files here)\" aria-label=\"Add sample\">\u003ci class=\"bi bi-folder2-open\">\u003c/i>\u003cspan>Sample\u003c/span>\u003c/button>\n      \u003c/div>\n    \u003c/div>\n  \u003c/div>\n\n  \u003cinput type=\"file\" id=\"sample-replace-input\" accept=\"audio/*,.wav,.mp3,.ogg,.flac,.aac,.m4a,.aiff,.aif\" style=\"display: none;\">\n  \u003cinput type=\"file\" id=\"sample-add-input\" accept=\"audio/*,.wav,.mp3,.ogg,.flac,.aac,.m4a,.aiff,.aif\" multiple style=\"display: none;\">\n\n  \u003cscript>\n(function () {\n  let OS;\n  try { OS = parent.OS; } catch (_) {}\n  if (!OS) { document.body.innerHTML = '\u003cdiv class=\"no-os\">openStudio.rack: unable to access the shared model (open the file with a modern browser).\u003c/div>'; return; }\n\n  const STEP_COUNT = OS.STEPS;   // same length as the piano roll\n  const $ = (id) => document.getElementById(id);\n  const btnAddInstrument = $('btn-add-instrument'), btnAddSample = $('btn-add-sample');\n  const rackInstruments = $('rack-instruments');\n  const metaEl = $('active-channel-meta');\n  const patSel = $('pat-select'), btnPatAdd = $('btn-pat-add');\n  const pagePrev = $('btn-page-prev'), pageNext = $('btn-page-next'), pageLabel = $('page-label');\n\n  const inspectorEl = $('sample-inspector'), dragHandle = $('inspector-drag-handle'), inspectorToolbar = $('inspector-toolbar');\n  const inspectorName = $('inspector-name'), inspectorInfo = $('inspector-info');\n  const waveBox = $('inspector-wave-box'), waveCanvas = $('inspector-wave-canvas'), waveTag = $('inspector-wave-tag');\n  const btnPlay = $('btn-sample-play'), iconPlay = $('icon-sample-play'), labelPlay = $('label-sample-play');\n  const btnLoop = $('btn-sample-loop'), btnReverse = $('btn-sample-reverse'), btnNormalize = $('btn-sample-normalize');\n  const btnReplace = $('btn-sample-replace'), btnReset = $('btn-sample-reset'), btnClose = $('btn-sample-close');\n  const btnWave = $('btn-wave'), labelWave = $('label-wave');\n  const replaceInput = $('sample-replace-input'), addInput = $('sample-add-input');\n\n  const DEFAULT_PARAMS = OS.DEFAULT_PARAMS;\n  const sliders = { vol: $('slider-vol'), pan: $('slider-pan'), pitch: $('slider-pitch'), start: $('slider-start'), length: $('slider-length') };\n  const labels = { vol: $('val-vol'), pan: $('val-pan'), pitch: $('val-pitch'), start: $('val-start'), length: $('val-length') };\n  const WAVES = [['sawtooth', 'Saw'], ['square', 'Square'], ['triangle', 'Triangle'], ['sine', 'Sine']];\n  const AUDIO_EXTENSIONS = ['.wav', '.mp3', '.ogg', '.flac', '.aac', '.m4a', '.aiff', '.aif'];\n\n  let inspectorId = null;    // channel open in the inspector\n  let previewing = false;\n  let windowOffset = { x: null, y: null }, windowDrag = null, dragCounter = 0;\n\n  const esc = (s) => String(s).replace(/[&\u003c>\"]/g, c => ({ '&': '&amp;', '\u003c': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\n  function isAudioFile(file) {\n    if (!file) return false;\n    if (file.type && file.type.startsWith('audio/')) return true;\n    const n = (file.name || '').toLowerCase();\n    return AUDIO_EXTENSIONS.some(e => n.endsWith(e));\n  }\n\n  /* ---------- Pattern + bar ---------- */\n  function paintPatterns() {\n    patSel.innerHTML = OS.patterns.map(p => `\u003coption value=\"${p.id}\" ${p.id === OS.currentPatternId ? 'selected' : ''}>${esc(p.name)}\u003c/option>`).join('');\n  }\n  patSel.addEventListener('change', () => OS.selectPattern(Number(patSel.value)));\n  btnPatAdd.addEventListener('click', () => OS.addPattern());\n\n  /* The sequencer is as long as the piano roll (OS.STEPS steps).\n     Scrolling is the browser's native one: #rack-instruments is the single scroll container,\n     so every row moves together without any scripted scroll handling. */\n  function barPx() {\n    const seq = rackInstruments.querySelector('.step-sequencer');\n    if (!seq) return 0;\n    const p = seq.querySelectorAll('.step-pad');\n    return p.length > 16 ? p[16].offsetLeft - p[0].offsetLeft : 0;\n  }\n  function currentBar() { const bp = barPx(); return bp > 0 ? Math.round(rackInstruments.scrollLeft / bp) : 0; }\n  function paintBar() {\n    const bp = barPx(), bars = OS.STEPS / 16;\n    const bar = bp > 0 ? Math.max(0, Math.min(bars - 1, currentBar())) : 0;\n    pageLabel.textContent = `Bar ${bar + 1} / ${bars}`;\n    pagePrev.disabled = bar \u003c= 0;\n    pageNext.disabled = bar >= bars - 1;\n  }\n  function paintBeyond() {   // dim the steps beyond the current pattern length (where the loop ends)\n    const len = OS.patLen(OS.pattern());\n    rackInstruments.querySelectorAll('.step-pad').forEach(pad => pad.classList.toggle('is-beyond', Number(pad.dataset.step) >= len));\n  }\n  function paintPage() { paintBar(); paintBeyond(); }\n  rackInstruments.addEventListener('scroll', paintBar, { passive: true });\n  pagePrev.addEventListener('click', () => { rackInstruments.scrollLeft = Math.max(0, (currentBar() - 1) * barPx()); });\n  pageNext.addEventListener('click', () => { rackInstruments.scrollLeft = (currentBar() + 1) * barPx(); });\n\n  /* ---------- Rack rows ---------- */\n  function trackOptions(sel) {\n    return OS.mixer.tracks.map(t => `\u003coption value=\"${t.id}\" ${t.id === sel ? 'selected' : ''}>${t.isMaster ? 'Master' : 'FX ' + esc(t.numLabel)}\u003c/option>`).join('');\n  }\n\n  function renderRows() {\n    rackInstruments.innerHTML = '';\n    if (!OS.channels.length) {\n      rackInstruments.innerHTML = '\u003cdiv class=\"rack-empty\">The rack is empty.\u003cbr>Drag audio files here, or use the buttons below to add a sample or an instrument.\u003c/div>';\n    }\n    OS.channels.forEach(ch => rackInstruments.appendChild(buildRow(ch)));\n    paintPads();\n    paintPage();\n    updateHeaderMeta();\n  }\n\n  function buildRow(ch) {\n    const item = document.createElement('div');\n    item.className = 'instrument-item' + (ch.muted ? ' is-muted' : '') + (ch.id === OS.selectedChannelId ? ' is-picked' : '') + (ch.id === inspectorId ? ' is-selected' : '');\n    item.dataset.itemId = String(ch.id);\n\n    const info = document.createElement('div');\n    info.className = 'instrument-info';\n    info.title = 'Click: select and open parameters';\n    info.innerHTML = `\u003ci class=\"${ch.kind === 'sample' ? 'bi bi-soundwave' : 'bi bi-music-note-beamed'}\">\u003c/i>\u003cspan class=\"instrument-name\" title=\"${esc(ch.sample && ch.sample.file ? ch.sample.file.name : ch.name)}\">${esc(ch.name)}\u003c/span>\u003cspan class=\"instrument-meta\">${ch.kind === 'sample' ? 'Sample' : 'Synth'}\u003c/span>`;\n    info.addEventListener('click', () => { OS.selectChannel(ch.id); openInspector(ch.id); if (ch.kind === 'instrument') OS.openGui(ch.id, -1); });\n\n    const seq = document.createElement('div');\n    seq.className = 'step-sequencer';\n    seq.setAttribute('aria-label', `Sequencer ${ch.name}`);\n    seq.addEventListener('click', (e) => e.stopPropagation());\n    for (let s = 0; s \u003c STEP_COUNT; s++) {\n      const pad = document.createElement('button');\n      pad.type = 'button';\n      pad.className = 'step-pad' + (s > 0 && s % 16 === 0 ? ' is-bar-start' : (s > 0 && s % 4 === 0 ? ' is-beat-start' : ''));\n      pad.dataset.step = String(s);\n      pad.title = `Step ${s + 1}`;\n      pad.setAttribute('aria-label', `${ch.name} step ${s + 1}`);\n      pad.addEventListener('click', (e) => {\n        e.stopPropagation();\n        // the sequencer WRITES notes into the piano roll pattern (C5 by default)\n        OS.selectChannel(ch.id);\n        const added = OS.toggleStep(ch.id, s);\n        if (added) OS.previewNote(ch, OS.DEFAULT_MIDI);\n      });\n      seq.appendChild(pad);\n    }\n\n    const actions = document.createElement('div');\n    actions.className = 'instrument-actions';\n    if (ch.kind === 'instrument') { const g = document.createElement('button'); g.type = 'button'; g.className = 'instrument-btn'; g.title = 'Apri interfaccia VST3'; g.innerHTML = '\u003ci class=\\\"bi bi-sliders\\\">\u003c/i>'; g.onclick = e => { e.stopPropagation(); OS.openGui(ch.id, -1); }; actions.appendChild(g); }\n\n    const fx = document.createElement('select');\n    fx.className = 'fx-select';\n    fx.title = 'Mixer routing';\n    fx.setAttribute('aria-label', `Mixer channel of ${ch.name}`);\n    fx.innerHTML = trackOptions(ch.track);\n    fx.addEventListener('click', (e) => e.stopPropagation());\n    fx.addEventListener('change', () => OS.setChannelTrack(ch.id, fx.value));\n\n    const pr = document.createElement('button');\n    pr.type = 'button';\n    pr.className = 'instrument-btn';\n    pr.title = 'Open in Piano Roll';\n    pr.setAttribute('aria-label', `Piano roll of ${ch.name}`);\n    pr.innerHTML = '\u003ci class=\"bi bi-music-note-list\">\u003c/i>';\n    pr.addEventListener('click', (e) => { e.stopPropagation(); OS.selectChannel(ch.id); parent.wm.open('piano-roll'); });\n\n    const muteBtn = document.createElement('button');\n    muteBtn.type = 'button';\n    muteBtn.className = 'instrument-btn' + (ch.muted ? ' is-active' : '');\n    muteBtn.title = 'Mute channel';\n    muteBtn.setAttribute('aria-label', `Mute ${ch.name}`);\n    muteBtn.innerHTML = '\u003ci class=\"bi bi-volume-mute\">\u003c/i>';\n    muteBtn.addEventListener('click', (e) => {\n      e.stopPropagation();\n      ch.muted = !ch.muted;\n      OS.applyChannel(ch);\n      muteBtn.classList.toggle('is-active', ch.muted);\n      item.classList.toggle('is-muted', ch.muted);\n    });\n\n    const rm = document.createElement('button');\n    rm.type = 'button';\n    rm.className = 'instrument-btn';\n    rm.title = 'Remove channel';\n    rm.setAttribute('aria-label', `Remove ${ch.name}`);\n    rm.innerHTML = '\u003ci class=\"bi bi-x-lg\">\u003c/i>';\n    rm.addEventListener('click', (e) => { e.stopPropagation(); if (inspectorId === ch.id) closeInspector(); OS.removeChannel(ch.id); });\n\n    actions.append(fx, pr, muteBtn, rm);\n    item.append(info, seq, actions);\n    return item;\n  }\n\n  function paintPads() {\n    rackInstruments.querySelectorAll('.instrument-item').forEach(row => {\n      const chId = Number(row.dataset.itemId);\n      row.querySelectorAll('.step-pad').forEach(pad => {\n        pad.classList.toggle('is-active', OS.stepActive(chId, Number(pad.dataset.step)));\n      });\n    });\n  }\n  function paintPicked() {\n    rackInstruments.querySelectorAll('.instrument-item').forEach(row => {\n      const id = Number(row.dataset.itemId);\n      row.classList.toggle('is-picked', id === OS.selectedChannelId);\n      row.classList.toggle('is-selected', id === inspectorId);\n    });\n    updateHeaderMeta();\n  }\n  function updateHeaderMeta() {\n    const ch = OS.getChannel(OS.selectedChannelId);\n    metaEl.textContent = ch ? `${ch.name} \u2022 ${ch.params.vol}% \u2022 ${OS.channels.length}` : `No channel \u2022 ${OS.channels.length}`;\n  }\n\n  /* ---------- Playhead on the steps ---------- */\n  let lastNow = -1;\n  function clearNow() { rackInstruments.querySelectorAll('.step-pad.is-now').forEach(p => p.classList.remove('is-now')); lastNow = -1; }\n  OS.on('tick', (d) => {\n    if (!d.playing || d.mode !== 'pattern') { if (lastNow !== -1) clearNow(); return; }\n    const s = Math.floor(d.patStep);\n    if (s === lastNow) return;\n    clearNow();\n    lastNow = s;\n    const bp = barPx();\n    if (bp > 0) {   // keep the playhead in view: jump to its bar if the step is hidden behind the pinned columns\n      const pad = rackInstruments.querySelector(`.step-pad[data-step=\"${s}\"]`);\n      const info = rackInstruments.querySelector('.instrument-info'), act = rackInstruments.querySelector('.instrument-actions');\n      if (pad && info && act) {\n        const r = pad.getBoundingClientRect();\n        if (r.left \u003c info.getBoundingClientRect().right || r.right > act.getBoundingClientRect().left) rackInstruments.scrollLeft = Math.floor(s / 16) * bp;\n      }\n    }\n    rackInstruments.querySelectorAll('.instrument-item').forEach(row => {\n      const pad = row.querySelector(`.step-pad[data-step=\"${s}\"]`);\n      if (pad) pad.classList.add('is-now');\n    });\n  });\n\n  /* ---------- Inspector (channel parameters) ---------- */\n  function currentInspected() { return OS.getChannel(inspectorId); }\n\n  function stopPreviewUI() {\n    OS.stopPreview();\n    previewing = false;\n    iconPlay.className = 'bi bi-play-fill';\n    labelPlay.textContent = 'Preview';\n    btnPlay.classList.remove('is-active');\n  }\n  function playInspected() {\n    const ch = currentInspected();\n    if (!ch) return;\n    if (previewing) { stopPreviewUI(); return; }\n    previewing = true;\n    iconPlay.className = 'bi bi-stop-fill';\n    labelPlay.textContent = 'Stop';\n    btnPlay.classList.add('is-active');\n    const src = OS.preview(ch, { loop: ch.loop, onEnded: () => { if (previewing) stopPreviewUI(); } });\n    if (!src) stopPreviewUI();\n  }\n\n  function formatParam(key, val) {\n    if (key === 'vol') return `${val}%`;\n    if (key === 'pan') return val === 0 ? 'C' : (val \u003c 0 ? `L${Math.abs(val)}` : `R${val}`);\n    if (key === 'pitch') return `${val > 0 ? '+' : ''}${val} st`;\n    return `${val}%`;\n  }\n\n  function drawWaveform(ch) {\n    const rect = waveCanvas.getBoundingClientRect();\n    const dpr = window.devicePixelRatio || 1;\n    const w = Math.max(1, Math.floor(rect.width * dpr)), h = Math.max(1, Math.floor(rect.height * dpr));\n    if (waveCanvas.width !== w || waveCanvas.height !== h) { waveCanvas.width = w; waveCanvas.height = h; }\n    const g = waveCanvas.getContext('2d');\n    g.clearRect(0, 0, w, h);\n    g.fillStyle = '#141415'; g.fillRect(0, 0, w, h);\n\n    const p = ch ? ch.params : DEFAULT_PARAMS;\n    const s0 = p.start / 100, e0 = Math.min(1, s0 + p.length / 100);\n    const xs = Math.floor(w * s0), xe = Math.floor(w * e0);\n    g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(xs, 0, Math.max(1, xe - xs), h);\n    if (ch && ch.loop) {\n      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = Math.max(1, dpr);\n      g.beginPath(); g.moveTo(xs, 0); g.lineTo(xs, h); g.moveTo(xe, 0); g.lineTo(xe, h); g.stroke();\n    }\n    const peaks = ch && ch.sample ? ch.sample.peaks : null;\n    const midY = h / 2, bars = Math.max(60, Math.floor(w / Math.max(2, 2.5 * dpr)));\n    const gainScale = (ch ? ch.params.vol / 100 : 1) * (ch && ch.normalized ? 1.15 : 0.85);\n    for (let i = 0; i \u003c bars; i++) {\n      const t = i / bars;\n      let amp;\n      if (peaks && peaks.length) {\n        const idx = ch.reverse ? Math.min(peaks.length - 1, Math.floor((1 - t) * peaks.length)) : Math.min(peaks.length - 1, Math.floor(t * peaks.length));\n        amp = peaks[idx];\n      } else amp = (0.2 + 0.55 * Math.abs(Math.sin(i * 0.28))) * (1 - t * 0.25);\n      const bh = Math.max(2 * dpr, Math.min(h * 0.9, amp * h * 0.45 * gainScale));\n      g.fillStyle = t >= s0 && t \u003c= e0 ? '#e4e4e7' : 'rgba(156,163,175,0.35)';\n      g.fillRect(i * (w / bars), midY - bh / 2, Math.max(1, (w / bars) * 0.65), bh);\n    }\n    const dur = ch && ch.sample ? ch.sample.duration : 0;\n    waveTag.textContent = dur ? `${dur.toFixed(2)}s${ch.reverse ? ' \u2022 REV' : ''}${ch.normalized ? ' \u2022 NORM' : ''}` : '0.00s';\n  }\n\n  function renderInspector(ch) {\n    if (!ch) return;\n    const isSample = ch.kind === 'sample';\n    inspectorName.textContent = ch.name;\n    inspectorInfo.textContent = ch.sample && ch.sample.file ? ch.sample.file.name : 'Instrument';\n    [btnPlay].forEach(b => { b.style.display = ''; });\n    [btnLoop, btnReverse, btnNormalize, btnReplace].forEach(b => { b.style.display = isSample ? '' : 'none'; });\n    btnWave.style.display = isSample ? 'none' : '';\n    waveBox.style.display = isSample ? '' : 'none';\n    labelWave.textContent = (WAVES.find(w => w[0] === ch.wave) || WAVES[0])[1];\n    btnLoop.classList.toggle('is-active', !!ch.loop);\n    btnReverse.classList.toggle('is-active', !!ch.reverse);\n    btnNormalize.classList.toggle('is-active', !!ch.normalized);\n    Object.keys(sliders).forEach(k => {\n      const val = ch.params[k];\n      sliders[k].value = String(val);\n      labels[k].textContent = formatParam(k, val);\n      // start/length only make sense for samples\n      const cell = sliders[k].closest('.param-cell');\n      if (cell && (k === 'start' || k === 'length')) cell.style.display = isSample ? '' : 'none';\n    });\n    if (isSample) drawWaveform(ch);\n    updateHeaderMeta();\n  }\n\n  function clampWindowPosition(left, top) {\n    const rect = inspectorEl.getBoundingClientRect();\n    const w = rect.width || Math.min(640, window.innerWidth * 0.92), h = rect.height || 220, m = 8;\n    return { x: Math.min(Math.max(m, window.innerWidth - w - m), Math.max(m, left)), y: Math.min(Math.max(m, window.innerHeight - h - m), Math.max(m, top)) };\n  }\n  function applyWindowPosition(left, top) {\n    const c = clampWindowPosition(left, top);\n    windowOffset = c;\n    inspectorEl.style.left = c.x + 'px';\n    inspectorEl.style.top = c.y + 'px';\n  }\n  dragHandle.addEventListener('mousedown', (e) => {\n    if (e.button !== 0 || inspectorToolbar.contains(e.target)) return;\n    const r = inspectorEl.getBoundingClientRect();\n    windowDrag = { startX: e.clientX, startY: e.clientY, originLeft: r.left, originTop: r.top };\n    inspectorEl.classList.add('is-dragging');\n  });\n  window.addEventListener('mousemove', (e) => { if (windowDrag) applyWindowPosition(windowDrag.originLeft + e.clientX - windowDrag.startX, windowDrag.originTop + e.clientY - windowDrag.startY); });\n  window.addEventListener('mouseup', () => { if (!windowDrag) return; windowDrag = null; inspectorEl.classList.remove('is-dragging'); });\n\n  function openInspector(id) {\n    const ch = OS.getChannel(id);\n    if (!ch) return;\n    if (inspectorId !== id) stopPreviewUI();\n    inspectorId = id;\n    inspectorEl.classList.add('is-open');\n    inspectorEl.setAttribute('aria-hidden', 'false');\n    if (windowOffset.x === null) applyWindowPosition(window.innerWidth * 0.06, window.innerHeight * 0.14);\n    else applyWindowPosition(windowOffset.x, windowOffset.y);\n    renderInspector(ch);\n    paintPicked();\n  }\n  function closeInspector() {\n    stopPreviewUI();\n    inspectorId = null;\n    inspectorEl.classList.remove('is-open');\n    inspectorEl.setAttribute('aria-hidden', 'true');\n    paintPicked();\n  }\n  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && inspectorEl.classList.contains('is-open')) closeInspector(); });\n\n  Object.keys(sliders).forEach(key => {\n    sliders[key].addEventListener('input', () => {\n      const ch = currentInspected(); if (!ch) return;\n      ch.params[key] = Number(sliders[key].value);\n      OS.applyChannel(ch);\n      renderInspector(ch);\n    });\n    sliders[key].addEventListener('dblclick', () => {\n      const ch = currentInspected(); if (!ch) return;\n      ch.params[key] = DEFAULT_PARAMS[key];\n      OS.applyChannel(ch);\n      renderInspector(ch);\n    });\n  });\n  btnPlay.addEventListener('click', playInspected);\n  btnLoop.addEventListener('click', () => { const ch = currentInspected(); if (ch) { ch.loop = !ch.loop; renderInspector(ch); } });\n  btnReverse.addEventListener('click', () => { const ch = currentInspected(); if (ch) { ch.reverse = !ch.reverse; renderInspector(ch); } });\n  btnNormalize.addEventListener('click', () => { const ch = currentInspected(); if (ch) { ch.normalized = !ch.normalized; renderInspector(ch); } });\n  btnWave.addEventListener('click', () => {\n    const ch = currentInspected(); if (!ch) return;\n    const i = WAVES.findIndex(w => w[0] === ch.wave);\n    ch.wave = WAVES[(i + 1) % WAVES.length][0];\n    renderInspector(ch);\n  });\n  btnReplace.addEventListener('click', () => { if (inspectorId) replaceInput.click(); });\n  replaceInput.addEventListener('change', (e) => {\n    const file = e.target.files && e.target.files[0];\n    replaceInput.value = '';\n    const ch = currentInspected();\n    if (!file || !isAudioFile(file) || !ch) return;\n    stopPreviewUI();\n    OS.replaceChannelSample(ch, file);\n  });\n  btnReset.addEventListener('click', () => {\n    const ch = currentInspected(); if (!ch) return;\n    stopPreviewUI();\n    ch.loop = false; ch.reverse = false; ch.normalized = false;\n    ch.params = { ...DEFAULT_PARAMS };\n    OS.applyChannel(ch);\n    renderInspector(ch);\n  });\n  btnClose.addEventListener('click', closeInspector);\n  waveBox.addEventListener('click', (e) => {\n    const ch = currentInspected(); if (!ch || ch.kind !== 'sample') return;\n    const r = waveBox.getBoundingClientRect();\n    ch.params.start = Math.round(Math.max(0, Math.min(0.95, (e.clientX - r.left) / Math.max(1, r.width))) * 100);\n    renderInspector(ch);\n  });\n\n  /* ---------- Adding channels ---------- */\n  function addSampleChannel(file) {\n    const s = OS.addSampleFromFile(file);\n    OS.addChannel({ kind: 'sample', name: s.name, sample: s });\n  }\n  function handleFiles(list) { Array.from(list || []).filter(isAudioFile).forEach(addSampleChannel); }\n\n  btnAddSample.addEventListener('click', () => addInput.click());\n  addInput.addEventListener('change', () => { handleFiles(addInput.files); addInput.value = ''; });\n  btnAddInstrument.addEventListener('click', () => OS.pickInstrument());\n\n  const headerEl = $('custom-header');\n  const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');\n  window.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragCounter++; headerEl.classList.add('is-dragover'); rackInstruments.classList.add('is-dragover'); });\n  window.addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });\n  window.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragCounter = Math.max(0, dragCounter - 1); if (!dragCounter) { headerEl.classList.remove('is-dragover'); rackInstruments.classList.remove('is-dragover'); } });\n  window.addEventListener('drop', (e) => {\n    if (!hasFiles(e)) return;\n    e.preventDefault();\n    dragCounter = 0;\n    headerEl.classList.remove('is-dragover'); rackInstruments.classList.remove('is-dragover');\n    handleFiles(e.dataTransfer.files);\n  });\n  window.addEventListener('resize', () => {\n    paintPage();\n    if (inspectorEl.classList.contains('is-open') && windowOffset.x !== null) applyWindowPosition(windowOffset.x, windowOffset.y);\n    const ch = currentInspected(); if (ch && ch.kind === 'sample') drawWaveform(ch);\n  });\n\n  /* ---------- Reactivity to the shared model ---------- */\n  OS.on('channels', () => {\n    if (inspectorId && !OS.getChannel(inspectorId)) closeInspector();\n    renderRows();\n    const ch = currentInspected(); if (ch) renderInspector(ch);\n  });\n  OS.on('select-channel', paintPicked);\n  OS.on('notes', () => { paintPage(); paintPads(); });\n  OS.on('patterns', () => { paintPatterns(); paintPage(); paintPads(); });\n  OS.on('mixer-structure', renderRows);\n  OS.on('samples', () => {\n    const ch = currentInspected(); if (ch && ch.kind === 'sample') renderInspector(ch);\n  });\n  OS.on('transport', (d) => { if (d.playing) stopPreviewUI(); else clearNow(); });\n\n  paintPatterns(); paintPage(); renderRows();\n})();\n\n  \u003c/script>\n\u003c/body>\n\u003c/html>";
+  </script>
+  <script>
+
+const PALETTE = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+const OS = window.OS = {
+  bpm: 128, mode: 'pattern', playing: false, songStart: 0,
+  patterns: [], currentPatternId: null,
+  channels: [], samples: [], selectedChannelId: null,
+  mixer: { tracks: [] },
+  playlist: { bars: 64, trackCount: 12, clips: [] },
+  lastNoteLen: 1,
+  ctx: null,
+  NUM_SLOTS: 10,
+  DEFAULT_MIDI: 72,            // C5: the sample's "original" note
+  MIDI_TOP: 107,               // B7 = row 0 of the piano roll
+  ROWS: 84,                    // 7 octaves (C1..B7)
+  STEPS: 256,                  // pattern length in steps (16 bars): shared by the step sequencer and the piano roll
+  DEFAULT_PARAMS: { vol: 100, pan: 0, pitch: 0, start: 0, length: 100 },
+  _ls: {}, _id: { p: 0, c: 0, s: 0, n: 0, k: 0 }, _src: new Set(), _nextInsert: 1
+};
+
+OS.on = (e, f) => { (OS._ls[e] || (OS._ls[e] = [])).push(f); };
+OS.emit = (e, d) => { (OS._ls[e] || []).slice().forEach(f => { try { f(d); } catch (x) { console.error('[OS]', e, x); } }); };
+
+OS.midiName = (m) => NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
+OS.midiToRow = (m) => OS.MIDI_TOP - m;
+OS.rowToMidi = (r) => OS.MIDI_TOP - r;
+OS.stripExt = (n) => n.replace(/\.[^/.]+$/, '') || n;
+OS.stepSec = () => 60 / OS.bpm / 4;
+OS.getPattern = (id) => OS.patterns.find(p => p.id === id) || null;
+OS.pattern = () => OS.getPattern(OS.currentPatternId);
+OS.getChannel = (id) => OS.channels.find(c => c.id === id) || null;
+OS.getSample = (id) => OS.samples.find(s => s.id === id) || null;
+OS.getTrack = (id) => OS.mixer.tracks.find(t => t.id === id) || null;
+OS.patLen = (p) => { let e = 16; if (p) p.notes.forEach(n => { e = Math.max(e, n.col + n.len); }); return Math.ceil(e / 16) * 16; };
+OS.clipLen = (c) => {
+  if (c.type === 'pattern') return c.len;
+  const s = OS.getSample(c.sampleId);
+  const d = c.trimSec != null ? c.trimSec : (s ? s.duration : 0);
+  return Math.max(1, d / OS.stepSec());
+};
+
+/* ---------------- Mixer ---------------- */
+OS.createEmptySlots = () => Array.from({ length: OS.NUM_SLOTS }, (_, i) => ({ slotIndex: i, pluginId: '', bypassed: false, params: [] }));
+OS.mixer.tracks.push({ id: 'master', numLabel: 'M', name: 'Master Track', isMaster: true, rawVolume: 80, pan: 0, muted: false, slots: OS.createEmptySlots() });
+
+OS.addMixerTrack = function () {
+  const n = OS._nextInsert++;
+  const t = { id: 'ch-' + n, numLabel: String(n), name: 'Track ' + n, rawVolume: 80, pan: 0, muted: false, slots: OS.createEmptySlots() };
+  OS.mixer.tracks.push(t);
+  ensureTrackNodes(t);
+  OS.emit('mixer-structure', { added: t.id });
+  return t;
+};
+for (let i = 0; i < 7; i++) OS.addMixerTrack();
+
+/* ---- ponte nativo: l'audio vive in daw.c ---- */
+const toB64 = data => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.readAsDataURL(new Blob([data])); });
+async function fromB64(b64) {
+  const [nid, duration, peaks] = await nSample(b64), data = Float32Array.from(peaks);
+  return { nid, b64, duration, length: data.length, sampleRate: data.length / duration, numberOfChannels: 1, getChannelData: () => data };
+}
+const clock = { get currentTime() { return performance.now() / 1000; }, decodeAudioData: ab => toB64(ab).then(fromB64) };
+function playSample(buf, ch, when, offset, dur, speed) {
+  let g = 1, p = 0;
+  const t = ch && OS.getTrack(ch.track);
+  if (ch) { g = ch.muted ? 0 : ch.params.vol / 100; p = ch.params.pan / 100; }
+  nPlay(buf.nid, t && !t.isMaster ? +t.id.slice(3) : 0, Math.max(0, when - clock.currentTime), offset, dur, speed, g * Math.min(1, 1 - p), g * Math.min(1, 1 + p));
+}
+function pushGain(ch) {
+  if (!window.nGain) return;
+  const g = ch.muted ? 0 : ch.params.vol / 100, p = ch.params.pan / 100;
+  const t = OS.getTrack(ch.track);
+  nGain(ch.id, g * Math.min(1, 1 - p), g * Math.min(1, 1 + p), t && !t.isMaster ? +t.id.slice(3) : 0);
+}
+function ensureTrackNodes() {}
+function ensureChannelNodes(ch) { pushGain(ch); }
+OS.applyTrack = () => OS.channels.forEach(pushGain);
+OS.applyChannel = OS.routeChannel = ch => { if (ch) pushGain(ch); };
+OS.ensureAudio = () => (OS.ctx = clock);
+OS.mixerEvent = function (type, p) {
+  if (type && type.indexOf('channel:') === 0 && p) { OS.applyTrack(); OS.emit('mixer', { type, id: p.channelId }); }
+};
+
+function computePeaks(buf) {
+  const data = buf.getChannelData(0), buckets = 220;
+  const block = Math.max(1, Math.floor(data.length / buckets));
+  const peaks = new Float32Array(buckets);
+  for (let i = 0; i < buckets; i++) {
+    let m = 0;
+    const s = i * block, e = Math.min(data.length, s + block);
+    for (let j = s; j < e; j++) { const v = Math.abs(data[j]); if (v > m) m = v; }
+    peaks[i] = m;
+  }
+  return peaks;
+}
+
+OS.addSampleFromFile = function (file) {
+  const s = { id: ++OS._id.s, name: OS.stripExt(file.name), file, buffer: null, peaks: null, duration: 0 };
+  OS.samples.push(s);
+  OS.emit('samples', {});
+  const ctx = OS.ensureAudio();
+  if (ctx) {
+    file.arrayBuffer()
+      .then(ab => ctx.decodeAudioData(ab))
+      .then(buf => { s.buffer = buf; s.duration = buf.duration; s.peaks = computePeaks(buf); OS.emit('samples', { decoded: s.id }); })
+      .catch(() => { s.error = true; OS.emit('samples', {}); });
+  }
+  return s;
+};
+
+/* ---------------- Pattern ---------------- */
+OS.addPattern = function (name, opts) {
+  const n = ++OS._id.p;
+  const p = { id: n, name: name || ('Pattern ' + n), color: PALETTE[(n - 1) % PALETTE.length], notes: [] };
+  if (opts && opts.from) p.notes = opts.from.notes.map(x => ({ ...x, id: ++OS._id.n }));
+  OS.patterns.push(p);
+  OS.currentPatternId = p.id;
+  OS.emit('patterns', { added: p.id });
+  OS.emit('notes', { patternId: p.id, src: 'pattern' });
+  return p;
+};
+OS.selectPattern = function (id) {
+  if (!OS.getPattern(id) || OS.currentPatternId === id) return;
+  OS.currentPatternId = id;
+  OS.emit('patterns', { selected: id });
+  OS.emit('notes', { patternId: id, src: 'pattern' });
+};
+OS.renamePattern = function (id, name) {
+  const p = OS.getPattern(id);
+  if (!p || !name || !name.trim()) return;
+  p.name = name.trim();
+  OS.emit('patterns', { renamed: id });
+};
+OS.removePattern = function (id) {
+  if (OS.patterns.length <= 1) return;
+  OS.patterns = OS.patterns.filter(p => p.id !== id);
+  OS.playlist.clips = OS.playlist.clips.filter(c => !(c.type === 'pattern' && c.patternId === id));
+  if (OS.currentPatternId === id) OS.currentPatternId = OS.patterns[0].id;
+  OS.emit('patterns', { removed: id });
+  OS.emit('playlist', {});
+  OS.emit('notes', { patternId: OS.currentPatternId, src: 'pattern' });
+};
+
+/* ---------------- Notes (the step sequencer writes here, the piano roll reads/edits here) ---------------- */
+OS.notesOf = (chId, patId) => { const p = OS.getPattern(patId == null ? OS.currentPatternId : patId); return p ? p.notes.filter(n => n.ch === chId) : []; };
+OS.stepActive = (chId, col) => { const p = OS.pattern(); return !!p && p.notes.some(n => n.ch === chId && n.col === col); };
+OS.toggleStep = function (chId, col) {
+  const p = OS.pattern();
+  if (!p) return false;
+  const hit = p.notes.filter(n => n.ch === chId && n.col === col);
+  if (hit.length) p.notes = p.notes.filter(n => hit.indexOf(n) === -1);
+  else p.notes.push({ id: ++OS._id.n, ch: chId, midi: OS.DEFAULT_MIDI, col, len: 1 });
+  OS.emit('notes', { patternId: p.id, src: 'rack' });
+  return !hit.length;
+};
+OS.addNote = function (chId, midi, col, len, src) {
+  const p = OS.pattern();
+  if (!p) return null;
+  const n = { id: ++OS._id.n, ch: chId, midi, col, len: len || 1 };
+  p.notes.push(n);
+  OS.emit('notes', { patternId: p.id, src: src || 'piano' });
+  return n;
+};
+OS.removeNote = function (id, src) {
+  const p = OS.pattern();
+  if (!p) return;
+  p.notes = p.notes.filter(n => n.id !== id);
+  OS.emit('notes', { patternId: p.id, src: src || 'piano' });
+};
+OS.noteChanged = function (src) { OS.emit('notes', { patternId: OS.currentPatternId, src: src || 'piano' }); };
+OS.clearChannelNotes = function (chId) {
+  const p = OS.pattern();
+  if (!p) return;
+  p.notes = p.notes.filter(n => n.ch !== chId);
+  OS.emit('notes', { patternId: p.id, src: 'piano-clear' });
+};
+
+/* ---------------- Channel Rack ---------------- */
+OS.addChannel = function (o) {
+  const ch = {
+    id: ++OS._id.c, kind: o.kind, name: o.name, sample: o.sample || null,
+    muted: false, loop: false, reverse: false, normalized: false, wave: 'sawtooth',
+    track: o.track || 'master', params: { ...OS.DEFAULT_PARAMS }
+  };
+  OS.channels.push(ch);
+  ensureChannelNodes(ch);
+  OS.selectedChannelId = ch.id;
+  OS.emit('channels', { added: ch.id });
+  OS.emit('select-channel', { id: ch.id });
+  return ch;
+};
+OS.removeChannel = function (id) {
+  const ch = OS.getChannel(id);
+  if (!ch) return;
+  OS.patterns.forEach(p => { p.notes = p.notes.filter(n => n.ch !== id); });
+  if (ch.node) { try { (ch.node.pan || ch.node.gain).disconnect(); ch.node.gain.disconnect(); } catch (_) {} }
+  OS.channels = OS.channels.filter(c => c.id !== id);
+  if (OS.selectedChannelId === id) OS.selectedChannelId = OS.channels.length ? OS.channels[OS.channels.length - 1].id : null;
+  OS.emit('channels', { removed: id });
+  OS.emit('select-channel', { id: OS.selectedChannelId });
+  OS.emit('notes', { patternId: OS.currentPatternId, src: 'rack' });
+};
+OS.selectChannel = function (id) {
+  if (OS.selectedChannelId === id) return;
+  OS.selectedChannelId = id;
+  OS.emit('select-channel', { id });
+};
+OS.setChannelTrack = function (id, trackId) {
+  const ch = OS.getChannel(id);
+  if (!ch || !OS.getTrack(trackId)) return;
+  ch.track = trackId;
+  OS.routeChannel(ch);
+  OS.emit('channels', { routed: id });
+};
+OS.replaceChannelSample = function (ch, file) {
+  const s = OS.addSampleFromFile(file);
+  ch.kind = 'sample'; ch.sample = s; ch.name = s.name; ch._pk = null;
+  OS.emit('channels', { changed: ch.id });
+};
+
+/* ---------------- Playlist ---------------- */
+OS.addClip = function (o) {
+  const c = { id: ++OS._id.k, type: o.type, track: o.track, start: o.start };
+  if (o.type === 'pattern') { c.patternId = o.patternId; c.len = o.len || OS.patLen(OS.getPattern(o.patternId)); }
+  else { c.sampleId = o.sampleId; c.trimSec = o.trimSec != null ? o.trimSec : null; }
+  OS.playlist.clips.push(c);
+  OS.emit('playlist', {});
+  return c;
+};
+OS.removeClip = function (id) { OS.playlist.clips = OS.playlist.clips.filter(c => c.id !== id); OS.emit('playlist', {}); };
+
+/* ---------------- Playback ---------------- */
+OS.trigger = function (ch, midi, when, lenSteps) {
+  if (!ch || !window.nNote) return null;
+  pushGain(ch);
+  if (ch.kind === 'sample') {
+    const b = ch.sample && ch.sample.buffer;
+    if (b) {
+      const off = b.duration * Math.min(0.95, ch.params.start / 100);
+      playSample(b, ch, when, off, Math.min(b.duration - off, b.duration * Math.max(0.02, ch.params.length / 100)), Math.pow(2, (midi - OS.DEFAULT_MIDI + ch.params.pitch) / 12));
+    }
+    return null;
+  }
+  nNote(ch.id, Math.max(0, Math.min(127, Math.round(midi + ch.params.pitch))),
+        Math.max(0, when - clock.currentTime), Math.max(0.06, (lenSteps || 1) * OS.stepSec()));
+  return null;
+};
+OS.preview = ch => { OS.trigger(ch, OS.DEFAULT_MIDI, 0, 8); return null; };
+OS.previewNote = (ch, midi) => { OS.trigger(ch, midi, 0, 2); };
+OS.stopPreview = () => {};
+function triggerClipAudio(c, when, offsetSec) {
+  const s = OS.getSample(c.sampleId), b = s && s.buffer;
+  if (!b) return;
+  const dur = (c.trimSec != null ? Math.min(c.trimSec, b.duration) : b.duration) - offsetSec;
+  if (dur > 0.005) playSample(b, null, when, offsetSec, dur, 1);
+}
+
+const T = { timer: null, next: 0, step: 0, base: 0, q: [], raf: 0 };
+
+function playNotesAt(pat, local, t) {
+  if (!pat) return;
+  pat.notes.forEach(n => {
+    if (n.col !== local) return;
+    const ch = OS.getChannel(n.ch);
+    if (ch && !ch.muted) OS.trigger(ch, n.midi, t, n.len);
+  });
+}
+function scheduleStep(i, t) {
+  if (OS.mode === 'pattern') {
+    const pat = OS.pattern();
+    if (pat) playNotesAt(pat, i % OS.patLen(pat), t);
+    return;
+  }
+  const g = T.base + i;
+  OS.playlist.clips.forEach(c => {
+    if (c.type === 'pattern') {
+      if (g >= c.start && g < c.start + c.len) {
+        const pat = OS.getPattern(c.patternId);
+        if (pat) playNotesAt(pat, (g - c.start) % OS.patLen(pat), t);
+      }
+    } else if (g === Math.round(c.start)) triggerClipAudio(c, t, 0);
+  });
+}
+function pump() {
+  if (!OS.playing || !OS.ctx) return;
+  while (T.next < OS.ctx.currentTime + 0.15) {
+    if (OS.mode === 'song' && T.base + T.step >= OS.playlist.bars * 16) { OS.stop(); return; }
+    scheduleStep(T.step, T.next);
+    T.q.push({ t: T.next, step: T.step });
+    T.next += OS.stepSec();
+    T.step++;
+  }
+}
+function rafLoop() {
+  if (!OS.playing) return;
+  const now = OS.ctx.currentTime;
+  while (T.q.length > 1 && T.q[1].t <= now) T.q.shift();
+  const cur = T.q[0];
+  if (cur && cur.t <= now) {
+    const pos = cur.step + Math.min(1, (now - cur.t) / OS.stepSec());
+    const pat = OS.pattern();
+    OS.emit('tick', { playing: true, patStep: pat ? pos % OS.patLen(pat) : 0, songStep: T.base + pos, mode: OS.mode });
+  }
+  T.raf = requestAnimationFrame(rafLoop);
+}
+OS.play = function () {
+  if (OS.playing) return;
+  const ctx = OS.ensureAudio();
+  if (!ctx) return;
+  OS.stopPreview();
+  OS.playing = true;
+  T.step = 0; T.q = [];
+  T.base = OS.mode === 'song' ? OS.songStart : 0;
+  T.next = ctx.currentTime + 0.08;
+  if (OS.mode === 'song') {
+    // audio clips already "in progress" at the start point
+    OS.playlist.clips.forEach(c => {
+      if (c.type !== 'sample') return;
+      const st = Math.round(c.start), len = OS.clipLen(c);
+      if (st < T.base && st + len > T.base) triggerClipAudio(c, T.next, (T.base - st) * OS.stepSec());
+    });
+  }
+  T.timer = setInterval(pump, 25);
+  pump();
+  OS.emit('transport', { playing: true });
+  T.raf = requestAnimationFrame(rafLoop);
+};
+OS.stop = function () {
+  if (window.nStop) nStop();
+  if (!OS.playing) { OS.stopPreview(); return; }
+  OS.playing = false;
+  clearInterval(T.timer); cancelAnimationFrame(T.raf);
+  T.q = [];
+  OS._src.forEach(s => { try { s.onended = null; s.stop(); } catch (_) {} });
+  OS._src.clear();
+  OS._pv = null;
+  OS.emit('transport', { playing: false });
+  OS.emit('tick', { playing: false, patStep: -1, songStep: OS.songStart, mode: OS.mode });
+};
+OS.toggle = function () { OS.playing ? OS.stop() : OS.play(); };
+OS.setMode = function (m) {
+  const was = OS.playing;
+  if (was) OS.stop();
+  OS.mode = m;
+  OS.emit('mode', { mode: m });
+  if (was) OS.play();
+};
+OS.seek = function (step) {
+  OS.songStart = Math.max(0, step);
+  const was = OS.playing && OS.mode === 'song';
+  if (was) OS.stop();
+  OS.emit('seek', { step: OS.songStart });
+  if (was) OS.play();
+};
+OS.setBpm = function (v) { OS.bpm = v; OS.emit('bpm', { bpm: v }); };
+
+/* ---------------- Initial state ---------------- */
+OS.addPattern();
+OS.addChannel({ kind: 'instrument', name: 'Synth 1' });
+
+/* =====================================================================
+   UI host: toolbar, BPM, playlist (dentro main), window manager
+   ===================================================================== */
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const $id = (id) => document.getElementById(id);
+
+/* ---------- Toolbar: play, mode, pattern, tempo ---------- */
+(function () {
+  const toggle = $id('toggle'), modeBtn = $id('mode-btn'), timeEl = $id('time-disp');
+  const patSel = $id('pat-select'), patAdd = $id('pat-add');
+
+  toggle.addEventListener('change', () => { toggle.checked ? OS.play() : OS.stop(); });
+  OS.on('transport', (d) => { toggle.checked = d.playing; });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space') return;
+    const t = e.target, tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+    e.preventDefault();
+    OS.toggle();
+  });
+
+  function paintMode() {
+    modeBtn.textContent = OS.mode === 'song' ? 'SONG' : 'PAT';
+    modeBtn.classList.toggle('on', OS.mode === 'song');
+  }
+  modeBtn.addEventListener('click', () => OS.setMode(OS.mode === 'song' ? 'pattern' : 'song'));
+  OS.on('mode', paintMode);
+  paintMode();
+
+  function paintPatterns() {
+    patSel.innerHTML = OS.patterns.map(p => `<option value="${p.id}" ${p.id === OS.currentPatternId ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  }
+  patSel.addEventListener('change', () => OS.selectPattern(Number(patSel.value)));
+  patAdd.addEventListener('click', () => OS.addPattern());
+  OS.on('patterns', paintPatterns);
+  paintPatterns();
+
+  OS.on('tick', (d) => {
+    const step = d.playing ? (d.mode === 'song' ? d.songStep : d.patStep) : (OS.mode === 'song' ? OS.songStart : 0);
+    const s = Math.max(0, Math.floor(step));
+    timeEl.textContent = `${Math.floor(s / 16) + 1}:${Math.floor((s % 16) / 4) + 1}:${(s % 4) + 1}`;
+  });
+  OS.on('seek', (d) => {
+    const s = d.step | 0;
+    timeEl.textContent = `${Math.floor(s / 16) + 1}:${Math.floor((s % 16) / 4) + 1}:${(s % 4) + 1}`;
+  });
+})();
+
+/* ---------- BPM: horizontal drag + typing ---------- */
+(function () {
+  const box = document.querySelector('.bpm-box');
+  const input = $id('bpm-input');
+  const BPM_MIN = 20, BPM_MAX = 300, PX_PER_BPM = 2, DRAG_THRESHOLD = 3;
+  let bpm = 128, drag = null;
+  const clampBpm = (v) => Math.max(BPM_MIN, Math.min(BPM_MAX, v));
+  const render = () => { input.value = bpm.toFixed(2); OS.setBpm(bpm); };
+
+  function commitTyped() {
+    const v = parseFloat(input.value.replace(',', '.'));
+    if (!isNaN(v)) bpm = clampBpm(v);
+    render();
+  }
+  input.addEventListener('change', commitTyped);
+  input.addEventListener('blur', commitTyped);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+
+  box.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const v = parseFloat(input.value.replace(',', '.'));
+    if (!isNaN(v)) bpm = clampBpm(v);
+    drag = { x: e.clientX, start: bpm, active: false, id: e.pointerId };
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.active) {
+      if (Math.abs(dx) < DRAG_THRESHOLD) return;
+      drag.active = true;
+      box.setPointerCapture(drag.id);
+      input.blur();
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = 'ew-resize';
+    }
+    e.preventDefault();
+    bpm = clampBpm(drag.start + dx / (e.shiftKey ? PX_PER_BPM * 10 : PX_PER_BPM));
+    render();
+  });
+  const end = () => {
+    if (!drag) return;
+    if (drag.active) { document.body.style.userSelect = ''; document.body.style.cursor = ''; }
+    drag = null;
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+  render();
+})();
+
+/* ---------- Playlist ---------- */
+(function () {
+  const TRACK_H = 56, HEAD_H = 15;
+  let barW = 120, snap = 16, tab = 'patterns', brush = null;
+  const listEl = $id('pl-list'), footEl = $id('pl-side-foot'), brushEl = $id('pl-brush');
+  const grid = $id('pl-grid'), ruler = $id('pl-ruler'), heads = $id('pl-heads');
+  const scroller = $id('pl-scroll'), rulerWrap = $id('pl-ruler-wrap'), headsWrap = $id('pl-heads-wrap');
+  const fileInput = $id('pl-file');
+  const stepW = () => barW / 16;
+
+  const playhead = document.createElement('div'); playhead.className = 'pl-playhead';
+  const startLine = document.createElement('div'); startLine.className = 'pl-startline';
+  const startMark = document.createElement('div'); startMark.className = 'pl-startmark';
+  ruler.appendChild(startMark);
+
+  /* --- brush --- */
+  function setBrush(b) { brush = b; paintBrush(); paintSide(); }
+  function paintBrush() {
+    let label = 'none (pick a pattern or a sample on the left)';
+    if (brush) {
+      if (brush.type === 'pattern') { const p = OS.getPattern(brush.id); label = p ? p.name : label; }
+      else { const s = OS.getSample(brush.id); label = s ? s.name : label; }
+    }
+    
+  }
+
+  /* --- side panel --- */
+  function paintSide() {
+    document.querySelectorAll('.pl-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    if (tab === 'patterns') {
+      listEl.innerHTML = OS.patterns.map(p => `
+        <div class="pl-item ${p.id === OS.currentPatternId ? 'cur' : ''} ${brush && brush.type === 'pattern' && brush.id === p.id ? 'brush' : ''}" data-kind="pattern" data-id="${p.id}" title="Click: select and use as brush · double-click: rename">
+          <span class="pl-dot" style="background:${p.color}"></span>
+          <span class="nm">${esc(p.name)}</span>
+          <span class="sub">${OS.patLen(p) / 16} ${OS.patLen(p) === 16 ? 'bar' : 'bars'}</span>
+          ${OS.patterns.length > 1 ? '<button type="button" class="del" data-del title="Delete pattern"><i class="bi bi-x-lg"></i></button>' : ''}
+        </div>`).join('');
+      footEl.innerHTML = '<button type="button" class="pl-btn" data-act="add-pat"><i class="bi bi-plus-lg"></i> Pattern</button><button type="button" class="pl-btn" data-act="clone-pat" title="Duplicate selected pattern"><i class="bi bi-files"></i> Clone</button>';
+    } else {
+      listEl.innerHTML = OS.samples.length ? OS.samples.map(s => `
+        <div class="pl-item ${brush && brush.type === 'sample' && brush.id === s.id ? 'brush' : ''}" data-kind="sample" data-id="${s.id}" title="Click: use as brush">
+          <i class="bi bi-soundwave" style="color:#14b8a6"></i>
+          <span class="nm">${esc(s.name)}</span>
+          <span class="sub">${s.error ? 'error' : (s.buffer ? s.duration.toFixed(1) + 's' : '…')}</span>
+        </div>`).join('') : '<div class="pl-empty">No samples.<br>Import an audio file or drag it onto the playlist: it will become an audio clip.</div>';
+      footEl.innerHTML = '<button type="button" class="pl-btn" data-act="add-sample"><i class="bi bi-folder2-open"></i> Import sample</button>';
+    }
+  }
+  document.querySelector('.pl-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-tab]');
+    if (!b) return;
+    tab = b.dataset.tab; paintSide();
+  });
+  listEl.addEventListener('click', (e) => {
+    const item = e.target.closest('.pl-item');
+    if (!item) return;
+    const id = Number(item.dataset.id);
+    if (e.target.closest('[data-del]')) {
+      OS.removePattern(id);
+      return;
+    }
+    if (item.dataset.kind === 'pattern') { OS.selectPattern(id); setBrush({ type: 'pattern', id }); }
+    else setBrush({ type: 'sample', id });
+  });
+  function openPattern(id) {
+    const p = OS.getPattern(id);
+    if (!p) return;
+    OS.selectPattern(id);
+    // se il canale selezionato qui non ha note, passa al primo che ne ha
+    if (p.notes.length && !p.notes.some(n => n.ch === OS.selectedChannelId)) OS.selectChannel(p.notes[0].ch);
+    (parent.wm || window.wm).open('piano-roll');
+  }
+  listEl.addEventListener('dblclick', (e) => {
+    const item = e.target.closest('.pl-item[data-kind="pattern"]');
+    if (item && !e.target.closest('[data-del]')) openPattern(Number(item.dataset.id));
+  });
+  $id('pl-grid').addEventListener('dblclick', (e) => {
+    const el = e.target.closest('.pl-clip.pattern'), c = el && OS.playlist.clips.find(x => x.id === Number(el.dataset.id));
+    if (c) openPattern(c.patternId);
+  });
+  listEl.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const item = e.target.closest('.pl-item[data-kind="pattern"]');
+    if (!item) return;
+    const p = OS.getPattern(Number(item.dataset.id));
+    const name = p && prompt('Pattern name:', p.name);
+    if (name) OS.renamePattern(p.id, name);
+  });
+  footEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'add-pat') OS.addPattern();
+    else if (b.dataset.act === 'clone-pat') OS.addPattern(null, { from: OS.pattern() });
+    else if (b.dataset.act === 'add-sample') fileInput.click();
+  });
+  fileInput.addEventListener('change', () => {
+    Array.from(fileInput.files || []).filter(isAudio).forEach(f => OS.addSampleFromFile(f));
+    fileInput.value = '';
+    tab = 'samples'; paintSide();
+  });
+
+  const AUDIO_EXT = ['.wav', '.mp3', '.ogg', '.flac', '.aac', '.m4a', '.aiff', '.aif'];
+  function isAudio(f) {
+    if (!f) return false;
+    if (f.type && f.type.indexOf('audio/') === 0) return true;
+    const n = (f.name || '').toLowerCase();
+    return AUDIO_EXT.some(x => n.endsWith(x));
+  }
+
+  /* --- grid / ruler / headers layout --- */
+  function layout() {
+    const bars = OS.playlist.bars, tc = OS.playlist.trackCount;
+    const W = bars * barW, H = tc * TRACK_H;
+    grid.style.width = W + 'px'; grid.style.height = H + 'px';
+    ruler.style.width = W + 'px'; heads.style.height = H + 'px';
+    const bt = barW / 4;
+    grid.style.backgroundImage = [
+      `repeating-linear-gradient(to right, rgba(255,255,255,.22) 0, rgba(255,255,255,.22) 1px, transparent 1px, transparent ${barW}px)`,
+      `repeating-linear-gradient(to right, rgba(255,255,255,.07) 0, rgba(255,255,255,.07) 1px, transparent 1px, transparent ${bt}px)`,
+      `repeating-linear-gradient(to bottom, transparent 0, transparent ${TRACK_H - 1}px, rgba(0,0,0,.55) ${TRACK_H - 1}px, rgba(0,0,0,.55) ${TRACK_H}px)`,
+      `repeating-linear-gradient(to bottom, #19191b 0, #19191b ${TRACK_H}px, #1e1e20 ${TRACK_H}px, #1e1e20 ${TRACK_H * 2}px)`
+    ].join(',');
+    let rh = '';
+    for (let b = 0; b < bars; b++) rh += `<div class="bar" style="left:${b * barW}px">${b + 1}</div>`;
+    ruler.innerHTML = rh;
+    ruler.appendChild(startMark);
+    let hh = '';
+    for (let t = 0; t < tc; t++) hh += `<div class="pl-head" style="height:${TRACK_H}px">Track ${t + 1}</div>`;
+    heads.innerHTML = hh;
+    positionMarkers();
+  }
+  function positionMarkers() {
+    startMark.style.left = OS.songStart * stepW() + 'px';
+    startLine.style.left = OS.songStart * stepW() + 'px';
+  }
+  scroller.addEventListener('scroll', () => {
+    ruler.style.transform = `translateX(${-scroller.scrollLeft}px)`;
+    heads.style.transform = `translateY(${-scroller.scrollTop}px)`;
+  });
+
+  /* --- clip --- */
+  function clipColor(c) {
+    if (c.type === 'pattern') { const p = OS.getPattern(c.patternId); return p ? p.color : '#71717a'; }
+    return '#14b8a6';
+  }
+  function clipName(c) {
+    if (c.type === 'pattern') { const p = OS.getPattern(c.patternId); return p ? p.name : '?'; }
+    const s = OS.getSample(c.sampleId); return s ? s.name : '?';
+  }
+  function placeEl(el, c) {
+    el.style.left = c.start * stepW() + 'px';
+    el.style.top = c.track * TRACK_H + 1 + 'px';
+    el.style.width = Math.max(4, OS.clipLen(c) * stepW()) + 'px';
+    el.style.height = TRACK_H - 3 + 'px';
+  }
+  function drawClip(c, el) {
+    const cv = el.querySelector('canvas');
+    const w = Math.max(1, Math.min(4000, Math.floor(el.clientWidth || OS.clipLen(c) * stepW()))), h = TRACK_H - 3 - HEAD_H - 2;
+    cv.width = w; cv.height = h; cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, w, h);
+    const len = OS.clipLen(c);
+    if (c.type === 'pattern') {
+      const pat = OS.getPattern(c.patternId);
+      if (!pat || !pat.notes.length) return;
+      const pl = OS.patLen(pat);
+      let lo = 999, hi = -1;
+      pat.notes.forEach(n => { lo = Math.min(lo, n.midi); hi = Math.max(hi, n.midi); });
+      const range = Math.max(8, hi - lo + 1), rowH = Math.max(2, Math.min(5, h / range));
+      g.fillStyle = 'rgba(255,255,255,.85)';
+      for (let k = 0; k * pl < len; k++) {
+        if (k > 0) { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(Math.round(k * pl / len * w), 0, 1, h); g.fillStyle = 'rgba(255,255,255,.85)'; }
+        pat.notes.forEach(n => {
+          const a = k * pl + n.col;
+          if (a >= len) return;
+          const x = a / len * w, nw = Math.max(2, Math.min(n.len, len - a) / len * w - 1);
+          const y = h - 2 - ((n.midi - lo + (range - (hi - lo + 1)) / 2) / range) * (h - 4);
+          g.fillRect(x, Math.round(y - rowH), nw, rowH);
+        });
+      }
+    } else {
+      const s = OS.getSample(c.sampleId);
+      if (!s || !s.peaks) return;
+      const dur = s.duration, shown = Math.min(dur, c.trimSec != null ? c.trimSec : dur);
+      g.fillStyle = 'rgba(255,255,255,.85)';
+      for (let x = 0; x < w; x++) {
+        const t = (x / w) * shown / dur;
+        const a = s.peaks[Math.min(s.peaks.length - 1, Math.floor(t * s.peaks.length))];
+        const bh = Math.max(1, a * h * 0.95);
+        g.fillRect(x, (h - bh) / 2, 1, bh);
+      }
+    }
+  }
+  function buildClip(c) {
+    const el = document.createElement('div');
+    el.className = 'pl-clip ' + c.type;
+    el.dataset.id = c.id;
+    el.style.setProperty('--c', clipColor(c));
+    el.innerHTML = `<div class="pl-clip-head">${esc(clipName(c))}</div><canvas class="pl-clip-cv"></canvas><div class="pl-clip-rs"></div>`;
+    placeEl(el, c);
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });   // deletion is handled by the right-button erase mode
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      el.setPointerCapture(e.pointerId);
+      const resizing = e.target.classList.contains('pl-clip-rs');
+      drag = { c, el, resizing, sx: e.clientX, sy: e.clientY, start: c.start, track: c.track, len: OS.clipLen(c), moved: false };
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!drag || drag.el !== el) return;
+      const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (!drag.moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+      if (!drag.moved) { drag.moved = true; el.classList.add('moving'); }
+      const ds = Math.round(dx / stepW() / snap) * snap;
+      if (drag.resizing) {
+        const nl = Math.max(snap, Math.round((drag.len + ds) / snap) * snap);
+        if (c.type === 'pattern') c.len = nl;
+        else {
+          const s = OS.getSample(c.sampleId), max = s ? s.duration : 0;
+          c.trimSec = Math.max(OS.stepSec(), Math.min(max || 1e9, (drag.len + ds) * OS.stepSec()));
+        }
+      } else {
+        c.start = Math.max(0, drag.start + ds);
+        c.track = clamp(drag.track + Math.round(dy / TRACK_H), 0, OS.playlist.trackCount - 1);
+      }
+      placeEl(el, c);
+    });
+    const finish = () => {
+      if (!drag || drag.el !== el) return;
+      const d = drag; drag = null;
+      el.classList.remove('moving');
+      if (!d.moved && c.type === 'pattern' && !d.resizing) { OS.selectPattern(c.patternId); setBrush({ type: 'pattern', id: c.patternId }); }
+      if (d.moved) { OS.emit('playlist', {}); }
+    };
+    el.addEventListener('pointerup', finish);
+    el.addEventListener('pointercancel', finish);
+    return el;
+  }
+  let drag = null;
+  function renderClips() {
+    grid.querySelectorAll('.pl-clip').forEach(e => e.remove());
+    OS.playlist.clips.forEach(c => {
+      const el = buildClip(c);
+      grid.appendChild(el);
+      drawClip(c, el);
+    });
+    grid.appendChild(startLine); grid.appendChild(playhead);
+    positionMarkers();
+  }
+
+  /* --- placing clips with the brush --- */
+  function pointToGrid(e) {
+    const r = grid.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    return { step: Math.max(0, Math.floor(x / stepW() / snap) * snap), track: clamp(Math.floor(y / TRACK_H), 0, OS.playlist.trackCount - 1) };
+  }
+  grid.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target !== grid || !brush) return;
+    const p = pointToGrid(e);
+    if (brush.type === 'pattern') {
+      if (!OS.getPattern(brush.id)) return;
+      OS.addClip({ type: 'pattern', patternId: brush.id, track: p.track, start: p.step });
+    } else {
+      if (!OS.getSample(brush.id)) return;
+      OS.addClip({ type: 'sample', sampleId: brush.id, track: p.track, start: p.step });
+    }
+  });
+  grid.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  /* --- erase mode: hold the right button and drag to keep deleting clips --- */
+  let erasing = null;   // last pointer position while the right button is held
+  function eraseAtPoint(px, py) {
+    const r = grid.getBoundingClientRect();
+    const track = Math.floor((py - r.top) / TRACK_H), step = (px - r.left) / stepW();
+    OS.playlist.clips
+      .filter(c => c.track === track && step >= c.start && step < c.start + OS.clipLen(c))
+      .forEach(c => OS.removeClip(c.id));
+  }
+  function eraseTo(x, y) {
+    // walk along the segment so fast sweeps do not skip clips
+    const dist = Math.hypot(x - erasing.x, y - erasing.y);
+    const n = Math.max(1, Math.ceil(dist / 6));
+    for (let i = 1; i <= n; i++) eraseAtPoint(erasing.x + (x - erasing.x) * i / n, erasing.y + (y - erasing.y) * i / n);
+    erasing.x = x; erasing.y = y;
+  }
+  function stopErasing() {
+    if (!erasing) return;
+    erasing = null;
+    grid.classList.remove('erasing');
+  }
+  // capture phase: runs before the clips' own handlers; pointer capture keeps the drag alive over the floating windows
+  grid.addEventListener('pointerdown', (e) => {
+    if (e.button !== 2) return;
+    e.preventDefault();
+    try { grid.setPointerCapture(e.pointerId); } catch (_) {}
+    erasing = { x: e.clientX, y: e.clientY };
+    grid.classList.add('erasing');
+    eraseAtPoint(e.clientX, e.clientY);
+  }, true);
+  grid.addEventListener('pointermove', (e) => {
+    if (!erasing) return;
+    if (!(e.buttons & 2)) { stopErasing(); return; }
+    eraseTo(e.clientX, e.clientY);
+  });
+  grid.addEventListener('pointerup', (e) => { if (e.button === 2) stopErasing(); });
+  grid.addEventListener('pointercancel', stopErasing);
+
+  /* --- dragging audio files onto the playlist (like FL Studio) --- */
+  const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') !== -1;
+  grid.addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; grid.classList.add('dropping'); });
+  grid.addEventListener('dragleave', () => grid.classList.remove('dropping'));
+  grid.addEventListener('drop', (e) => {
+    grid.classList.remove('dropping');
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    const p = pointToGrid(e);
+    Array.from(e.dataTransfer.files).filter(isAudio).forEach((f, i) => {
+      const s = OS.addSampleFromFile(f);
+      OS.addClip({ type: 'sample', sampleId: s.id, track: Math.min(OS.playlist.trackCount - 1, p.track + i), start: p.step });
+      if (!brush) setBrush({ type: 'sample', id: s.id });
+    });
+  });
+
+  /* --- ruler: sets the start point --- */
+  let rdrag = false;
+  function seekFromEvent(e) {
+    const r = ruler.getBoundingClientRect();
+    OS.seek(Math.max(0, Math.floor((e.clientX - r.left) / stepW() / snap) * snap));
+  }
+  ruler.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; rdrag = true; ruler.setPointerCapture(e.pointerId); seekFromEvent(e); });
+  ruler.addEventListener('pointermove', (e) => { if (rdrag) seekFromEvent(e); });
+  ruler.addEventListener('pointerup', () => { rdrag = false; });
+  ruler.addEventListener('pointercancel', () => { rdrag = false; });
+
+  /* --- playlist toolbar --- */
+  $id('pl-snap').addEventListener('change', (e) => { snap = Number(e.target.value); });
+  function zoom(f) { barW = clamp(Math.round(barW * f), 40, 480); layout(); renderClips(); }
+  $id('pl-zoom-in').addEventListener('click', () => zoom(1.25));
+  $id('pl-zoom-out').addEventListener('click', () => zoom(0.8));
+  scroller.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); zoom(e.deltaY < 0 ? 1.1 : 0.9); }, { passive: false });
+  $id('pl-add-track').addEventListener('click', () => { OS.playlist.trackCount++; layout(); renderClips(); });
+  $id('pl-clear').addEventListener('click', () => { if (!OS.playlist.clips.length || confirm('Clear the playlist?')) { OS.playlist.clips = []; OS.emit('playlist', {}); } });
+
+  /* --- playhead --- */
+  OS.on('tick', (d) => {
+    if (!d.playing || d.mode !== 'song') { playhead.style.display = 'none'; return; }
+    const x = d.songStep * stepW();
+    playhead.style.display = 'block';
+    playhead.style.left = x + 'px';
+    const l = scroller.scrollLeft, w = scroller.clientWidth;
+    if (x < l || x > l + w - 40) scroller.scrollLeft = Math.max(0, x - 60);
+  });
+  OS.on('seek', positionMarkers);
+
+  /* --- reactivity to the model --- */
+  OS.on('playlist', renderClips);
+  OS.on('notes', renderClips);
+  OS.on('bpm', renderClips);
+  OS.on('samples', () => { paintSide(); paintBrush(); renderClips(); });
+  OS.on('patterns', () => {
+    const d = OS.getPattern(OS.currentPatternId);
+    if (d && (!brush || brush.type === 'pattern')) brush = { type: 'pattern', id: d.id };
+    if (brush && brush.type === 'pattern' && !OS.getPattern(brush.id)) brush = null;
+    paintSide(); paintBrush(); renderClips();
+  });
+
+  brush = { type: 'pattern', id: OS.currentPatternId };
+  layout(); paintSide(); paintBrush(); renderClips();
+})();
+
+/* ---------- Floating windows (window manager) ---------- */
+const studioWindowsJSON = {
+  'piano-roll': { title: 'Piano Roll', html: PIANO_ROLL_HTML, btn: 'piano-roll', width: 900, heightRatio: 0.6 },
+  'mixer': { title: 'Mixer', html: MIXER_HTML, btn: 'mixer', width: 1100, heightRatio: 0.7 },
+  'channel-rack': { title: 'Channel Rack', html: CHANNEL_RACK_HTML, btn: 'seq', width: 1100, heightRatio: 0.55 }
+};
+const openWindows = {};   // name -> { wrap, frame, state, prevState, fullH, drag }
+const stackOrder = [];
+const MIN_VISIBLE = 80;
+
+/* Code injected INSIDE each iframe: drag handle, window buttons, Space = play/stop */
+function iframeBridge(NAME) {
+  const post = (action, e) => parent.postMessage({ source: 'openStudio.wm', name: NAME, action, screenX: e ? e.screenX : 0, screenY: e ? e.screenY : 0 }, '*');
+  const st = document.createElement('style');
+  st.textContent =
+    '[data-wm-drag-handle], [data-wm-drag-handle] * { cursor: move !important; user-select: none; }' +
+    '[data-wm-drag-handle] button, [data-wm-drag-handle] button *, [data-wm-drag-handle] select, [data-wm-drag-handle] select * { cursor: pointer !important; }';
+  document.head.appendChild(st);
+
+  document.addEventListener('pointerdown', () => post('focus'), true);
+  document.addEventListener('keydown', (e) => {
+    const tag = e.target && e.target.tagName;
+    if (e.code === 'Space' && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA' && tag !== 'BUTTON') { e.preventDefault(); post('space'); }
+  });
+
+  const bMin = document.getElementById('btn-minimize'), bMax = document.getElementById('btn-maximize');
+  if (bMin) bMin.addEventListener('click', (e) => { e.stopPropagation(); post('minimize'); });
+  if (bMax) bMax.addEventListener('click', (e) => { e.stopPropagation(); post('toggle-maximize'); });
+
+  window.addEventListener('message', (e) => {
+    const d = e.data;
+    if (!d || d.source !== 'openStudio.host') return;
+    const ic = document.getElementById('icon-maximize');
+    if (ic) ic.className = d.state === 'maximized' ? 'bi bi-arrows-angle-contract' : 'bi bi-arrows-angle-expand';
+  });
+
+  const handle = document.querySelector('[data-wm-drag-handle]');
+  if (!handle) return;
+  let dragging = false;
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button, select, input')) return;
+    dragging = true; handle.setPointerCapture(e.pointerId); post('drag-start', e); e.preventDefault();
+  });
+  handle.addEventListener('pointermove', (e) => { if (dragging) post('drag-move', e); });
+  const end = (e) => { if (!dragging) return; dragging = false; post('drag-end', e); };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+}
+function buildSrcdoc(html, name) {
+  const bridge = '<script>(' + iframeBridge.toString() + ')(' + JSON.stringify(name) + ');<\/script>';
+  return html.replace(/<\/body>/i, () => bridge + '</body>');
+}
+
+function bringToFront(name) {
+  const i = stackOrder.indexOf(name);
+  if (i !== -1) stackOrder.splice(i, 1);
+  stackOrder.push(name);
+  stackOrder.forEach((n, idx) => { openWindows[n].wrap.style.zIndex = 10 + idx; });
+}
+function paintToolbarButtons() {
+  Object.keys(studioWindowsJSON).forEach(n => {
+    const b = $id(studioWindowsJSON[n].btn);
+    if (b) b.classList.toggle('on', !!openWindows[n] && openWindows[n].state !== 'minimized');
+  });
+}
+function applyState(w, state) {
+  if (state === 'minimized' && w.state !== 'minimized') w.prevState = w.state;
+  w.state = state;
+  w.wrap.classList.toggle('maximized', state === 'maximized');
+  w.wrap.style.display = state === 'minimized' ? 'none' : '';
+  if (state === 'maximized') w.wrap.style.setProperty('--toolbar-h', document.querySelector('.tool_bar').offsetHeight + 'px');
+  if (state !== 'maximized') w.wrap.style.height = w.fullH + 'px';
+  try { w.frame.contentWindow.postMessage({ source: 'openStudio.host', state: state }, '*'); } catch (_) {}
+  paintToolbarButtons();
+}
+
+// Opens the window, or hides/restores it if it already exists (toolbar buttons)
+function windowManager(name, forceShow) {
+  const winData = studioWindowsJSON[name];
+  if (!winData) { console.error('Window "' + name + '" not found'); return; }
+
+  const existing = openWindows[name];
+  if (existing) {
+    if (existing.state === 'minimized') { applyState(existing, existing.prevState === 'maximized' ? 'maximized' : 'normal'); bringToFront(name); }
+    else if (!forceShow) applyState(existing, 'minimized');
+    else bringToFront(name);
+    return;
+  }
+
+  const box = $id('main');
+  const n = Object.keys(openWindows).length;
+  // Adaptive sizes, always valid even during the first layout pass.
+  const availableW = Math.max(320, box.clientWidth || window.innerWidth || 800);
+  const availableH = Math.max(240, box.clientHeight || window.innerHeight || 600);
+  const width = Math.max(280, Math.min(winData.width, availableW - 20));
+  const fullH = Math.max(180, Math.min(Math.round(availableH * winData.heightRatio), availableH - 10));
+
+  const wrap = document.createElement('div');
+  wrap.className = 'studio-window';
+  wrap.style.width = width + 'px';
+  wrap.style.height = fullH + 'px';
+  wrap.style.left = clamp(20 + n * 30, 0, Math.max(0, availableW - width)) + 'px';
+  wrap.style.top = clamp(20 + n * 30, 0, Math.max(0, availableH - 40)) + 'px';
+
+  const frame = document.createElement('iframe');
+  frame.title = winData.title;
+  frame.srcdoc = buildSrcdoc(winData.html, name);
+  wrap.appendChild(frame);
+  box.appendChild(wrap);
+
+  openWindows[name] = { wrap, frame, state: 'normal', prevState: 'normal', fullH, drag: null };
+  bringToFront(name);
+  paintToolbarButtons();
+}
+window.wm = { open: (n) => windowManager(n, true), toggle: windowManager };
+
+$id('piano-roll').addEventListener('click', () => windowManager('piano-roll'));
+$id('mixer').addEventListener('click', () => windowManager('mixer'));
+$id('seq').addEventListener('click', () => windowManager('channel-rack'));
+
+window.addEventListener('message', (ev) => {
+  const data = ev.data;
+  if (!data || data.source !== 'openStudio.wm') return;
+  const name = Object.keys(openWindows).find(k => openWindows[k].frame.contentWindow === ev.source);
+  if (!name) return;
+  const w = openWindows[name];
+  const box = $id('main');
+
+  switch (data.action) {
+    case 'focus': bringToFront(name); break;
+    case 'space': OS.toggle(); break;
+    case 'minimize': applyState(w, 'minimized'); break;
+    case 'toggle-maximize': applyState(w, w.state === 'maximized' ? 'normal' : 'maximized'); bringToFront(name); break;
+    case 'drag-start':
+      if (w.state === 'maximized') return;
+      bringToFront(name);
+      w.drag = { sx: data.screenX, sy: data.screenY, left: w.wrap.offsetLeft, top: w.wrap.offsetTop };
+      w.wrap.classList.add('dragging');
+      document.body.style.userSelect = 'none';
+      break;
+    case 'drag-move': {
+      if (!w.drag) return;
+      const left = w.drag.left + (data.screenX - w.drag.sx);
+      const top = w.drag.top + (data.screenY - w.drag.sy);
+      w.wrap.style.left = clamp(left, MIN_VISIBLE - w.wrap.offsetWidth, box.clientWidth - MIN_VISIBLE) + 'px';
+      w.wrap.style.top = clamp(top, 0, Math.max(0, box.clientHeight - 30)) + 'px';
+      break;
+    }
+    case 'drag-end':
+      w.drag = null; w.wrap.classList.remove('dragging'); document.body.style.userSelect = '';
+      break;
+  }
+});
+
+// The Channel Rack is open at startup (you can start working right away)
+windowManager('channel-rack');
+
+  </script>
+<button id="vst" style="position:fixed;right:8px;bottom:8px;z-index:99998">Cartelle VST3</button>
+<script>
+(() => {
+  let dirs = ['/usr/lib/vst3', '~/.vst3'], cat = [], ver = 0;
+  try { dirs = JSON.parse(localStorage.getItem('vstDirs')) || dirs; } catch (_) {}
+  const el = (tag, text, fn) => { const e = document.createElement(tag); e.textContent = text || ''; if (fn) e.onclick = fn; return e; };
+  async function scan() {
+    const all = [];
+    for (const d of dirs) all.push(...await nScan(d));
+    cat = [...new Set(all)].map(p => ({ id: p, name: p.split('/').pop().replace(/\.vst3$/i, ''), params: [] }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    ver++;
+  }
+  function modal(title) {
+    const bg = el('div'), box = el('div');
+    bg.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0009;display:flex;align-items:center;justify-content:center';
+    box.style.cssText = 'background:#1e2229;color:#eee;padding:16px;width:440px;max-height:75vh;overflow:auto;display:flex;flex-direction:column;gap:6px;font:14px sans-serif';
+    box.append(el('b', title)); bg.append(box); document.body.append(bg);
+    bg.onclick = e => { if (e.target === bg) bg.remove(); };
+    return { box, close: () => bg.remove() };
+  }
+  function pick(title, done) {
+    const m = modal(title);
+    if (!cat.length) m.box.append(el('i', 'Nessun VST3: aggiungi una cartella da «Cartelle VST3».'));
+    cat.forEach(p => m.box.append(el('button', p.name, () => { m.close(); done(p); })));
+  }
+  OS.openGui = (id, slot) => {
+    const n = slot < 0 ? id : id === 'master' ? 0 : +id.slice(3);
+    nGui(n, slot).then(ok => { if (!ok) alert('Questo plugin non ha un’interfaccia apribile'); });
+  };
+  OS.pickInstrument = () => pick('Scegli lo strumento', p => {
+    const ch = OS.addChannel({ kind: 'instrument', name: p.name }); ch.vst = p.id;
+  });
+  function folders() {
+    const m = modal('Cartelle VST3 (' + cat.length + ' plugin)');
+    const redo = async () => { try { localStorage.setItem('vstDirs', JSON.stringify(dirs)); } catch (_) {} await scan(); m.close(); folders(); };
+    dirs.forEach((d, i) => m.box.append(el('button', '✕  ' + d, () => { dirs.splice(i, 1); redo(); })));
+    const inp = el('input'); inp.placeholder = '/percorso/della/cartella';
+    m.box.append(inp, el('button', 'Aggiungi cartella', () => { if (inp.value.trim()) { dirs.push(inp.value.trim()); redo(); } }),
+      el('button', 'Riscansiona', redo),
+      el('button', 'Cambia strumento del canale selezionato', () => {
+        const ch = OS.getChannel(OS.selectedChannelId);
+        m.close();
+        if (ch && ch.kind === 'instrument') pick('Strumento per ' + ch.name, p => { ch.vst = p.id; });
+      }));
+  }
+  document.getElementById('vst').onclick = folders;
+  let busy = false;
+  const KEYS = ['bpm', 'mode', 'currentPatternId', 'selectedChannelId', 'lastNoteLen', '_id', '_nextInsert', 'patterns', 'channels', 'samples', 'mixer', 'playlist'];
+  // tutti i plugin in uso: [chiave, n, slot]
+  const plugins = () => [
+    ...OS.channels.filter(c => c.kind === 'instrument').map(c => ['i' + c.id, c.id, -1, c.vst]),
+    ...OS.mixer.tracks.flatMap(t => t.slots.map((sl, i) => { const n = t.isMaster ? 0 : +t.id.slice(3); return ['f' + n + '.' + i, n, i, sl.bypassed ? '' : sl.pluginId]; }))
+  ].filter(x => x[3]);
+  async function save() {
+    const data = { states: {} };
+    KEYS.forEach(k => { data[k] = OS[k]; });
+    data.samples = OS.samples.map(s => ({ ...s, buffer: undefined, b64: s.buffer && s.buffer.b64 }));
+    for (const [k, n, j] of plugins()) data.states[k] = await nState(n, j);
+    await nSave(await toB64(JSON.stringify(data, (k, v) => ['node', 'nodes', 'buffer', '_pb', '_pk'].includes(k) ? undefined : v)));
+  }
+  async function open() {
+    const d = await nOpen();
+    if (!d) return;
+    busy = true;
+    try {
+      OS.stop();
+      for (const k of Object.keys(sent)) {
+        if (sent[k]) await (k[0] === 'i' ? nLoad(+k.slice(1), '') : nFx(...k.slice(1).split('.').map(Number), ''));
+        delete sent[k];
+      }
+      for (const s of d.samples) { if (s.b64) { s.buffer = await fromB64(s.b64); s.peaks = computePeaks(s.buffer); } delete s.b64; }
+      d.channels.forEach(c => { if (c.sample) c.sample = d.samples.find(x => x.id === c.sample.id) || null; });
+      // si aggiorna sul posto: le finestre tengono riferimenti a questi array
+      KEYS.forEach(k => {
+        if (k === 'mixer') OS.mixer.tracks.splice(0, Infinity, ...d.mixer.tracks);
+        else if (Array.isArray(OS[k])) OS[k].splice(0, Infinity, ...d[k]);
+        else if (k === 'playlist') { const c = OS.playlist.clips; c.splice(0, Infinity, ...d.playlist.clips); Object.assign(OS.playlist, d.playlist, { clips: c }); }
+        else OS[k] = d[k];
+      });
+      for (const [k, n, j, path] of plugins()) {
+        sent[k] = path;
+        check(await (j < 0 ? nLoad(n, path) : nFx(n, j, path)));
+        if (d.states[k]) await nSetState(n, j, d.states[k]);
+      }
+      OS.setBpm(d.bpm);
+      document.querySelectorAll('iframe').forEach(f => { f.srcdoc = f.srcdoc; });
+    } finally { busy = false; }
+  }
+  [['Salva', save, 140], ['Apri', open, 205]].forEach(([name, fn, x]) => {
+    const btn = el('button', name, () => fn().catch(e => alert('Errore: ' + e)));
+    btn.style.cssText = 'position:fixed;bottom:8px;z-index:99998;right:' + x + 'px';
+    document.body.append(btn);
+  });
+
+  // allinea il motore nativo allo stato dell'interfaccia
+  const sent = {};
+  const put = (k, v, fn) => { if (sent[k] !== v) { sent[k] = v; fn(v); } };
+  const check = ok => { if (!ok) alert('VST3 non caricato'); };
+  function sync() {
+    if (busy) return;
+    if (window.nTempo) nTempo(OS.bpm);
+    const live = {};
+    OS.channels.forEach(c => {
+      if (c.kind !== 'instrument') return;
+      live['i' + c.id] = 1;
+      put('i' + c.id, c.vst || '', v => nLoad(c.id, v).then(check));
+      OS.applyChannel(c);
+    });
+    OS.mixer.tracks.forEach(t => {
+      const n = t.isMaster ? 0 : +t.id.slice(3), g = t.muted ? 0 : t.rawVolume / 80, p = Math.max(-1, Math.min(1, t.pan / 50));
+      nTrack(n, g * Math.min(1, 1 - p), g * Math.min(1, 1 + p));
+      t.slots.forEach((sl, i) => {
+        const k = 'f' + n + '.' + i; live[k] = 1;
+        put(k, sl.bypassed ? '' : sl.pluginId || '', v => nFx(n, i, v).then(check));
+      });
+    });
+    Object.keys(sent).forEach(k => {
+      if (live[k] || !sent[k]) return;
+      sent[k] = '';
+      if (k[0] === 'i') nLoad(+k.slice(1), ''); else nFx(...k.slice(1).split('.').map(Number), '');
+    });
+    document.querySelectorAll('iframe').forEach(f => {
+      const w = f.contentWindow;
+      if (w && w.setAvailableVst3 && w.vstVer !== ver) { w.vstVer = ver; w.setAvailableVst3(cat); }
+    });
+  }
+  OS.channels.forEach(c => { c.vst = '*'; });
+  if (window.nScan) scan().then(() => setInterval(sync, 200));
+})();
+</script>
+<script>
+/* selezione di gruppo e copia/incolla: piano roll (note) e playlist (clip) */
+(() => {
+  let clip = { notes: [], clips: [] };
+  function install(w) {
+    const d = w.document;
+    const piano = () => d.getElementById('grid-wrapper');
+    const sel = new Set();
+    let mouse = null, box = null, x0, y0, active = false;
+    const items = () => [...d.querySelectorAll(piano() ? '.placed-note[data-note-id]' : '.pl-clip[data-id]')];
+    const idOf = el => +(el.dataset.noteId || el.dataset.id);
+    const paint = () => items().forEach(el => el.classList.toggle('sel', sel.has(idOf(el))));
+    const data = () => piano() ? (OS.pattern() || { notes: [] }).notes : OS.playlist.clips;
+    const css = d.createElement('style');
+    css.textContent = '.sel{outline:2px solid #fff!important;filter:brightness(1.6)}';
+    d.head.append(css);
+
+    const grid = () => piano() || d.getElementById('pl-grid');
+    let drag = null;
+    const snapNow = () => piano() ? 1 : Number(d.getElementById('pl-snap')?.value) || 16;
+    const snapped = (px, size) => Math.round(px / size / snapNow()) * snapNow();
+    // larghezza di una colonna/step e altezza di una riga/traccia, in pixel
+    function unit() {
+      if (piano()) {
+        const probe = d.createElement('div');
+        probe.style.cssText = 'position:absolute;width:calc(24 * var(--u));height:calc(26 * var(--u))';
+        piano().append(probe);
+        const u = { w: probe.offsetWidth / 10, h: probe.offsetHeight / 10 }; probe.remove();
+        return u;
+      }
+      const bars = d.querySelectorAll('.bar');
+      return { w: bars.length > 1 ? (bars[1].offsetLeft - bars[0].offsetLeft) / 16 : 0, h: 56 };
+    }
+    // sposta tutta la selezione, fermandosi ai bordi senza deformare il gruppo
+    function move(dx, dy) {
+      const list = data().filter(o => sel.has(o.id));
+      if (!list.length || (!dx && !dy)) return;
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      if (piano()) {
+        dx = clamp(dx, -Math.min(...list.map(o => o.col)), OS.STEPS - Math.max(...list.map(o => o.col + o.len)));
+        dy = clamp(dy, Math.max(...list.map(o => o.midi)) - OS.MIDI_TOP, Math.min(...list.map(o => o.midi)) - (OS.MIDI_TOP - OS.ROWS + 1));
+        list.forEach(o => { o.col += dx; o.midi -= dy; });
+        OS.noteChanged('sel');
+      } else {
+        dx = Math.max(dx, -Math.min(...list.map(o => o.start)));
+        dy = clamp(dy, -Math.min(...list.map(o => o.track)), OS.playlist.trackCount - 1 - Math.max(...list.map(o => o.track)));
+        list.forEach(o => { o.start += dx; o.track += dy; });
+        OS.emit('playlist', {});
+      }
+      setTimeout(paint, 30);
+    }
+    const stop = e => { e.preventDefault(); e.stopPropagation(); };
+    w.addEventListener('pointerdown', e => {
+      if (!e.isTrusted) return;   // clic ripetuto da noi: passa all'editor
+      const g = grid(), inGrid = !!(g && g.contains(e.target));
+      active = inGrid;
+      if (inGrid) w.focus();
+      if (!inGrid || e.button !== 0 || e.target.closest('.placed-note-resize,.pl-clip-rs')) return;
+      const item = e.target.closest('.placed-note[data-note-id],.pl-clip[data-id]');
+      x0 = e.clientX; y0 = e.clientY;
+      if (item && !e.ctrlKey) {
+        if (!sel.has(idOf(item))) { sel.clear(); paint(); return; }
+        stop(e); drag = { els: items().filter(el => sel.has(idOf(el))) };
+        return;
+      }
+      stop(e); box = { target: e.target, down: e, ctrl: e.ctrlKey, el: null };
+    }, true);
+    w.addEventListener('pointermove', e => {
+      mouse = e;
+      const dx = e.clientX - x0, dy = e.clientY - y0;
+      if (drag) {
+        stop(e);
+        const u = unit();
+        if (u.w) drag.els.forEach(el => { el.style.translate = snapped(dx, u.w) * u.w + 'px ' + Math.round(dy / u.h) * u.h + 'px'; });
+        return;
+      }
+      if (!box || (!box.el && Math.hypot(dx, dy) < 5)) return;
+      stop(e);
+      if (!box.el) {
+        box.el = d.createElement('div');
+        box.el.style.cssText = 'position:fixed;z-index:99999;border:1px dashed #fff;background:#fff2;pointer-events:none';
+        d.body.append(box.el);
+        if (!box.ctrl) sel.clear();
+      }
+      Object.assign(box.el.style, { left: Math.min(x0, e.clientX) + 'px', top: Math.min(y0, e.clientY) + 'px',
+        width: Math.abs(dx) + 'px', height: Math.abs(dy) + 'px' });
+    }, true);
+    w.addEventListener('pointerup', e => {
+      if (!e.isTrusted) return;
+      if (drag) {
+        stop(e);
+        drag.els.forEach(el => { el.style.translate = ''; });
+        drag = null;
+        const u = unit();
+        if (u.w) move(snapped(e.clientX - x0, u.w), Math.round((e.clientY - y0) / u.h));
+        return;
+      }
+      if (!box) return;
+      const b = box; box = null;
+      if (b.el) {
+        b.el.remove();
+        const l = Math.min(x0, e.clientX), r = Math.max(x0, e.clientX), t = Math.min(y0, e.clientY), bt = Math.max(y0, e.clientY);
+        items().forEach(el => { const q = el.getBoundingClientRect(); if (!(q.left > r || q.right < l || q.top > bt || q.bottom < t)) sel.add(idOf(el)); });
+      } else if (b.ctrl) {
+        const item = b.target.closest('.placed-note[data-note-id],.pl-clip[data-id]');
+        if (item) sel.has(idOf(item)) ? sel.delete(idOf(item)) : sel.add(idOf(item));
+      } else {
+        // clic semplice sul vuoto: lo ripetiamo, così l'editor inserisce come prima
+        sel.clear();
+        const o = { bubbles: true, cancelable: true, button: 0, clientX: x0, clientY: y0, pointerId: b.down.pointerId, isPrimary: true, view: w };
+        [['pointerdown', 1], ['mousedown', 1], ['pointerup', 0], ['mouseup', 0]].forEach(([type, buttons]) =>
+          b.target.dispatchEvent(new (type[0] === 'p' ? w.PointerEvent : w.MouseEvent)(type, { ...o, buttons })));
+      }
+      paint();
+    }, true);
+
+    // colonna (o step) sotto il mouse, null se non ricavabile
+    function mouseStep() {
+      if (!mouse) return null;
+      if (piano()) {
+        const probe = d.createElement('div');
+        probe.style.cssText = 'position:absolute;width:calc(24 * var(--u))';
+        piano().append(probe);
+        const col = probe.offsetWidth / 10, x = mouse.clientX - piano().getBoundingClientRect().left + piano().scrollLeft; probe.remove();
+        return col && x >= 0 ? Math.floor(x / col) : null;
+      }
+      const bars = d.querySelectorAll('.bar');
+      if (bars.length < 2) return null;
+      const bar = bars[1].offsetLeft - bars[0].offsetLeft, x = mouse.clientX - bars[0].getBoundingClientRect().left;
+      return x >= 0 ? Math.floor(x / (bar / 16) / snapNow()) * snapNow() : null;
+    }
+    function copy() {
+      const list = data().filter(o => sel.has(o.id)).map(o => ({ ...o }));
+      if (list.length) clip[piano() ? 'notes' : 'clips'] = list;
+    }
+    function remove() {
+      [...sel].forEach(id => piano() ? OS.removeNote(id, 'sel') : OS.removeClip(id));
+      sel.clear();
+    }
+    function paste(dup) {   // dup: Ctrl+B, accanto alla selezione senza toccare gli appunti
+      const key = piano() ? 'col' : 'start', list = dup ? data().filter(o => sel.has(o.id)).map(o => ({ ...o })) : clip[piano() ? 'notes' : 'clips'];
+      if (!list.length) return;
+      const first = Math.min(...list.map(o => o[key]));
+      const end = Math.max(...list.map(o => o[key] + (piano() ? o.len : OS.clipLen(o))));
+      let at = dup ? first + Math.ceil((end - first) / snapNow()) * snapNow() : mouseStep() ?? end;
+      if (dup && piano() && at + end - first > OS.STEPS) return;   // non ci sta: la selezione resta
+      if (at === first) at = end;   // mai esattamente sopra gli originali
+      const oneChannel = piano() && list.every(o => o.ch === list[0].ch);
+      sel.clear();
+      list.forEach(o => {
+        const pos = at + o[key] - first;
+        if (piano() && pos >= OS.STEPS) return;
+        const n = piano() ? OS.addNote(oneChannel ? OS.selectedChannelId : o.ch, o.midi, pos, o.len, 'sel') : OS.addClip({ ...o, start: pos });
+        const added = n || OS.playlist.clips[OS.playlist.clips.length - 1];
+        sel.add(added.id);
+      });
+      setTimeout(paint, 30);
+    }
+    w.addEventListener('keydown', e => {
+      if (!active || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
+      const big = e.shiftKey;
+      const arrow = {
+        arrowleft: [piano() ? (big ? -16 : -1) : (big ? -16 : -snapNow()), 0], arrowright: [piano() ? (big ? 16 : 1) : (big ? 16 : snapNow()), 0],
+        arrowup: [0, piano() && big ? -12 : -1], arrowdown: [0, piano() && big ? 12 : 1]
+      }[k];
+      const act = arrow && sel.size && !c ? () => move(...arrow) : c && k === 'c' ? copy : c && k === 'x' ? () => { copy(); remove(); } : c && k === 'v' ? () => paste() : c && k === 'b' ? () => paste(true) :
+        c && k === 'a' ? () => items().forEach(el => sel.add(idOf(el))) :
+        (k === 'delete' || k === 'backspace') && sel.size ? remove : k === 'escape' ? () => sel.clear() : null;
+      if (!act) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      act(); paint();
+    }, true);
+    w.setInterval(() => { if (sel.size) paint(); }, 200);
+  }
+  setInterval(() => {
+    [window, ...[...document.querySelectorAll('iframe')].map(f => f.contentWindow)].forEach(w => {
+      try {
+        if (!w || w.__sel || !w.document.head) return;
+        if (!w.document.querySelector('#grid-wrapper, .bar')) return;
+        w.__sel = true; install(w);
+      } catch (_) {}
+    });
+  }, 500);
+})();
+</script>
+</body>
+
+</html>
