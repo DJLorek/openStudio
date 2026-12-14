@@ -28,16 +28,16 @@ Im the only one working on it, so the development will inevitably be slow, but a
 
 Important mention, the writing of this DAW is AI Assisted.
 
-# Piano Roll
-<img width="640" height="362" alt="image" src="https://github.com/user-attachments/assets/22f958b0-3cdf-4290-9e78-626bf72b28c9" />
+## Piano Roll
+<img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/22f958b0-3cdf-4290-9e78-626bf72b28c9" />
 
-# VST3 Testing
-<img width="640" height="362" alt="image" src="https://github.com/user-attachments/assets/8a9594ba-6f72-41e1-9c1b-62d30b1ff339" />
+## VST3 Testing
+<img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/8a9594ba-6f72-41e1-9c1b-62d30b1ff339" />
 
-# Internal Mixer
-<img width="640" height="362" alt="image" src="https://github.com/user-attachments/assets/c1d34256-b79b-4ce6-bb5b-4b7ffbd17c61" />
+## Internal Mixer
+<img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/c1d34256-b79b-4ce6-bb5b-4b7ffbd17c61" />
 
-# Known Issues
+## Known Issues
 
 1) openStudio has been using a internal window manager since i've opened this repository however while this probably simplifies UI and Backend communication it slows the program down too much so I'll probably switch to the more standard and stable option which is using x11 or Wayland window managers.
 
