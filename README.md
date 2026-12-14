@@ -25,3 +25,5 @@ Without it openStudio would just be a nice midi editor with LOTS, and i say, LOT
 
 Im the only one working on it, so the development will inevitably be slow, but at least there will be a day in which any backup device could be used for making music with a good workflow.
 
+Important mention, the writing of this DAW is AI Assisted.
+
