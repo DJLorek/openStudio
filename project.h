@@ -111,7 +111,13 @@ static void jOpen(const char *seq, const char *req, void *arg) {
     webview_return(view, seq, 0, data ? data : "null");
     g_free(data); g_free(path);
 }
+static void jPeaks(const char *seq, const char *req, void *arg) {
+    (void)req; (void)arg; char out[1024], *w = out; *w++ = '[';
+    for (int t = 0; t < TRACKS; t++) { w += sprintf(w, "%s%.3f", t ? "," : "", peak[t] > 9 ? 9 : peak[t]); peak[t] = 0; }
+    strcpy(w, "]"); webview_return(view, seq, 0, out);
+}
 static void bind_project(void) {
+    webview_bind(view, "nPeaks", jPeaks, NULL);
     webview_bind(view, "nSample", jSample, NULL); webview_bind(view, "nPlay", jPlay, NULL);
     webview_bind(view, "nState", jState, NULL); webview_bind(view, "nSetState", jSetState, NULL);
     webview_bind(view, "nSave", jSave, NULL); webview_bind(view, "nOpen", jOpen, NULL);

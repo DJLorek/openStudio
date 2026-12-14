@@ -104,6 +104,7 @@ static int buses(struct Steinberg_Vst_IComponent *c, int dir, int *ch) {
 
 typedef struct { float *pcm; ma_uint64 frames; } Smp;
 typedef struct { int on, smp, track; ma_uint64 at; double pos, end, speed; float l, r; } Voice;
+static float peak[TRACKS]; /* picco per canale, per i misuratori */
 static Smp smp[512]; static int nsmp; static Voice voice[128];
 
 static void audio(ma_device *d, void *out, const void *in, ma_uint32 frames) {
@@ -160,6 +161,7 @@ static void audio(ma_device *d, void *out, const void *in, ma_uint32 frames) {
                 memcpy(tbus[t], tmp, sizeof tmp);
             }
             for (int f = 0; f < n; f++) for (int h = 0; h < 2; h++) {
+                float v = fabsf(tbus[t][h][f] * tgain[t][h]); if (v > peak[t]) peak[t] = v;
                 if (t) tbus[0][h][f] += tbus[t][h][f] * tgain[t][h];
                 else mix[2*(done+f)+h] = tbus[0][h][f] * tgain[0][h];
             }
@@ -348,6 +350,7 @@ int main(int argc, char **argv) {
     if (ma_device_init(NULL, &cfg, &dev) != MA_SUCCESS) { puts("nessun dispositivo audio"); return 1; }
     rate = dev.sampleRate;
     gdk_set_allowed_backends("x11"); /* i VST3 Linux richiedono X11 */
+    setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 0); /* evita interfaccia lenta */
     view = webview_create(0, NULL);
     XSetErrorHandler(x_error); /* un errore X di un plugin non deve chiudere la DAW */
     webview_set_title(view, "openStudio"); webview_set_size(view, 1280, 800, WEBVIEW_HINT_NONE);
@@ -361,7 +364,7 @@ int main(int argc, char **argv) {
     bind_project();
     webview_navigate(view, url);
     ma_device_start(&dev);
-    fputs("daw build 8 (con interfacce plugin)\n", stderr);
+    fputs("daw build 9 (con interfacce plugin)\n", stderr);
     webview_run(view);
     ma_device_uninit(&dev); webview_destroy(view);
     return 0;
