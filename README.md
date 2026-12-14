@@ -60,11 +60,7 @@ I'll probably switch to the more standard and stable option which is using x11 o
 2) Name Conflict:
 I've come to the realization that this name is currently being used for another project so i'll probably change it whenever I come up with a better one
 
-3) Exporting Tracks:
-openStudio still hasn't an export feature,
-It will be added soon
-
-4) Poor Code Organization:
+3) Poor Code Organization:
 I'm still studying C, gimme a break lmao
 
 
