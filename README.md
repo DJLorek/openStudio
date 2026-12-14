@@ -28,3 +28,12 @@ Im the only one working on it, so the development will inevitably be slow, but a
 
 Important mention, the writing of this DAW is AI Assisted.
 
+<img width="640" height="362" alt="image" src="https://github.com/user-attachments/assets/22f958b0-3cdf-4290-9e78-626bf72b28c9" />
+
+<img width="640" height="362" alt="image" src="https://github.com/user-attachments/assets/8a9594ba-6f72-41e1-9c1b-62d30b1ff339" />
+
+<img width="640" height="362" alt="image" src="https://github.com/user-attachments/assets/c1d34256-b79b-4ce6-bb5b-4b7ffbd17c61" />
+
+
+
+
