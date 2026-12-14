@@ -37,6 +37,10 @@ Important mention, the writing of this DAW is AI Assisted.
 # Internal Mixer
 <img width="640" height="362" alt="image" src="https://github.com/user-attachments/assets/c1d34256-b79b-4ce6-bb5b-4b7ffbd17c61" />
 
+# Known Issues
+
+openStudio has been using a internal window manager since i've opened this repository however while this probably simplifies UI and Backend communication it slows the program down too much so i'll probably switch to the more standard and stable option which is using x11 or Wayland window managers.
+
 
 
 
