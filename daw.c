@@ -30,7 +30,8 @@ typedef struct Steinberg_PClassInfo Steinberg_PClassInfo;
 #define BLOCK 512
 #define TRACKS 64
 #define FX 10
-#define QMAX 2048
+#define QMAX 65536
+#define VOICES 4096
 
 /* IEventList implementata dall'host */
 typedef struct { Steinberg_Vst_IEventListVtbl *lpVtbl; Steinberg_Vst_Event ev[128]; int n; } Events;
@@ -105,7 +106,8 @@ static int buses(struct Steinberg_Vst_IComponent *c, int dir, int *ch) {
 typedef struct { float *pcm; ma_uint64 frames; } Smp;
 typedef struct { int on, smp, track; ma_uint64 at; double pos, end, speed; float l, r; } Voice;
 static float peak[TRACKS]; /* picco per canale, per i misuratori */
-static Smp smp[512]; static int nsmp; static Voice voice[128];
+static Smp smp[512]; static int nsmp; static Voice voice[VOICES];
+static ma_device dev;
 
 static void audio(ma_device *d, void *out, const void *in, ma_uint32 frames) {
     (void)d; (void)in;
@@ -133,8 +135,8 @@ static void audio(ma_device *d, void *out, const void *in, ma_uint32 frames) {
         }
         nq = keep;
         memset(tbus, 0, sizeof tbus);
-        for (int i = 0; i < 128; i++) {
-            Voice *v = &voice[i]; if (!v->on) continue;
+        for (int i = 0; i < VOICES; i++) {
+            Voice *v = &voice[i]; if (!v->on || v->at >= now + n) continue;
             float *pcm = smp[v->smp].pcm;
             for (int f = 0; f < n; f++) {
                 if (now + f < v->at) continue;
@@ -346,7 +348,6 @@ int main(int argc, char **argv) {
     ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
     cfg.playback.format = ma_format_f32; cfg.playback.channels = 2;
     cfg.sampleRate = 48000; cfg.dataCallback = audio;
-    ma_device dev;
     if (ma_device_init(NULL, &cfg, &dev) != MA_SUCCESS) { puts("nessun dispositivo audio"); return 1; }
     rate = dev.sampleRate;
     gdk_set_allowed_backends("x11"); /* i VST3 Linux richiedono X11 */
@@ -364,7 +365,7 @@ int main(int argc, char **argv) {
     bind_project();
     webview_navigate(view, url);
     ma_device_start(&dev);
-    fputs("daw build 9 (con interfacce plugin)\n", stderr);
+    fputs("daw build 15 (con interfacce plugin)\n", stderr);
     webview_run(view);
     ma_device_uninit(&dev); webview_destroy(view);
     return 0;

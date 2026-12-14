@@ -400,7 +400,7 @@ async function fromB64(b64) {
   const [nid, duration, peaks] = await nSample(b64), data = Float32Array.from(peaks);
   return { nid, b64, duration, length: data.length, sampleRate: data.length / duration, numberOfChannels: 1, getChannelData: () => data };
 }
-const clock = { get currentTime() { return performance.now() / 1000; }, decodeAudioData: ab => toB64(ab).then(fromB64) };
+const clock = { get currentTime() { return this.frozen ?? performance.now() / 1000; }, decodeAudioData: ab => toB64(ab).then(fromB64) };
 function playSample(buf, ch, when, offset, dur, speed) {
   let g = 1, p = 0;
   const t = ch && OS.getTrack(ch.track);
@@ -1329,7 +1329,7 @@ window.addEventListener('message', (ev) => {
 windowManager('channel-rack');
 
   </script>
-<button id="vst" style="position:fixed;right:8px;bottom:8px;z-index:99998">Cartelle VST3</button>
+<button id="vst" style="position:fixed;right:8px;bottom:8px;z-index:99998">VST3 Folders</button>
 <script>
 (() => {
   let dirs = ['/usr/lib/vst3', '~/.vst3'], cat = [], ver = 0;
@@ -1418,9 +1418,30 @@ windowManager('channel-rack');
       document.querySelectorAll('iframe').forEach(f => { f.srcdoc = f.srcdoc; });
     } finally { busy = false; }
   }
-  [['Salva', save, 140], ['Apri', open, 205]].forEach(([name, fn, x]) => {
+  async function exportWav() {
+    const pat = OS.pattern();
+    const steps = OS.mode === 'pattern' ? (pat ? OS.patLen(pat) : 0)
+      : Math.max(0, ...OS.playlist.clips.map(c => Math.round(c.start) + OS.clipLen(c)));
+    if (!steps) return alert('Non c’è niente da esportare');
+    OS.stop();
+    OS.ensureAudio();
+    if (!await nRenderBegin()) return;
+    const base = T.base;
+    let seconds = 0, ok = false;
+    try {
+      // stesso scheduler della riproduzione, con l'orologio fermo a zero
+      T.base = 0; clock.frozen = 0;
+      for (let i = 0; i < steps; i++) scheduleStep(i, i * OS.stepSec());
+      seconds = steps * OS.stepSec();
+    } finally {
+      clock.frozen = null; T.base = base;
+      ok = await nRenderEnd(seconds);   // riavvia comunque l'audio
+    }
+    alert(ok ? 'Esportazione completata' : 'Esportazione fallita');
+  }
+  [['Save Project', save, 130], ['Open Project', open, 246], ['Export WAV', exportWav, 16]].forEach(([name, fn, x]) => {
     const btn = el('button', name, () => fn().catch(e => alert('Errore: ' + e)));
-    btn.style.cssText = 'position:fixed;bottom:8px;z-index:99998;right:' + x + 'px';
+    btn.style.cssText = 'position:fixed;z-index:99998;' + (fn === exportWav ? 'top:18px;right:16px' : 'bottom:8px;right:' + x + 'px');
     document.body.append(btn);
   });
 
@@ -1674,6 +1695,40 @@ button.osx:hover{background:#34343a}`;
       if (last.get(key) !== val) { last.set(key, val); native(...args); }
     };
   }
+})();
+</script>
+<script>
+/* un file trascinato non deve mai sostituire l'interfaccia */
+window.nativeImport = (name64, data64) => {
+  const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+  OS.addSampleFromFile(new File([bytes(data64)], new TextDecoder().decode(bytes(name64))));
+};
+(() => {
+  let internal = false;
+  const external = () => !internal;
+  function guard(w) {
+    w.addEventListener('dragstart', () => { internal = true; }, true);
+    w.addEventListener('dragend', () => { internal = false; }, true);
+    w.addEventListener('mousedown', () => { internal = false; }, true);
+    // fase di bubble: i gestori di playlist e rack agiscono per primi
+    ['dragenter', 'dragover'].forEach(type => w.addEventListener(type, e => { if (external(e)) e.preventDefault(); }));
+    w.addEventListener('drop', e => {
+      if (!external(e)) return;
+      const handled = e.defaultPrevented;
+      e.preventDefault();
+      const uris = e.dataTransfer.getData('text/uri-list');
+      // WebKitGTK a volte dà solo il percorso: il file lo legge il programma C
+      if (!e.dataTransfer.files.length && uris && window.nDrop) return void nDrop(uris);
+      if (handled) return;
+      const files = Array.from(e.dataTransfer.files || []).filter(f => /\.(wav|mp3|flac)$/i.test(f.name));
+      if (files.length) files.forEach(f => OS.addSampleFromFile(f));
+    });
+  }
+  setInterval(() => {
+    [window, ...[...document.querySelectorAll('iframe')].map(f => f.contentWindow)].forEach(w => {
+      try { if (w && !w.__dropGuard && w.document.body) { w.__dropGuard = true; guard(w); } } catch (_) {}
+    });
+  }, 300);
 })();
 </script>
 </body>
