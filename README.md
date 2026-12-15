@@ -69,11 +69,16 @@ I've come to the realization that this name is currently being used for another 
 3) Poor Code Organization:
 I'm still studying C, gimme a break lmao
 
+
 4) VST3 Automations:
-   Automations are indeed in the software but they dont work with VST3s yet
+   Automations are indeed in the software but they dont work with VST3s yet.
+   Complicated Fix
 
-5) Not Enough FX lines on mixer channels
+5) Not Enough FX lines on mixer channels:
+   Easy fix
 
+6) Drag and Drop Samples From the OS doesnt work:
+   Difficult Fix
 
 # Reccomended VST3s
 
