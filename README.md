@@ -41,17 +41,21 @@ Im the only one working on it, so the development will inevitably be slow, but a
 Important mention, the writing of this DAW is AI Assisted.
 
 ### Piano Roll
-<img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/22f958b0-3cdf-4290-9e78-626bf72b28c9" />
+<img width="1278" height="751" alt="image" src="https://github.com/user-attachments/assets/8c8a80fa-61c3-486b-ad0a-88b88ce9e8b9" />
+
 
 ### VST3 Testing
 
-<img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/8a9594ba-6f72-41e1-9c1b-62d30b1ff339" />
+<img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/408e9504-f391-4a23-afb8-81f2da5590ec" />
 
-<img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/bb20601f-7cc4-4c93-b439-a775626959c2" />
+
+<img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/500e4705-9efc-401a-9bc5-e6cbc2ec5454" />
+
 
 
 ### Internal Mixer
-<img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/c1d34256-b79b-4ce6-bb5b-4b7ffbd17c61" />
+<img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/ef768bc0-54af-4cf9-8b3a-788a0f6cb943" />
+
 
 ### Known Issues
 
