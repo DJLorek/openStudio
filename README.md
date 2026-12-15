@@ -41,7 +41,7 @@ Im the only one working on it, so the development will inevitably be slow, but a
 Important mention, the writing of this DAW is AI Assisted.
 
 ### Piano Roll
-<img width="1278" height="751" alt="image" src="https://github.com/user-attachments/assets/8c8a80fa-61c3-486b-ad0a-88b88ce9e8b9" />
+<img width="320" height="180" alt="image" src="https://github.com/user-attachments/assets/8c8a80fa-61c3-486b-ad0a-88b88ce9e8b9" />
 
 
 ### VST3 Testing
