@@ -63,6 +63,9 @@ I've come to the realization that this name is currently being used for another 
 3) Poor Code Organization:
 I'm still studying C, gimme a break lmao
 
+4) VST3 Automations:
+   Automations are indeed in the software but they dont work with VST3s yet
+
 
 # Reccomended VST3s
 
