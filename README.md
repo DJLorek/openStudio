@@ -66,6 +66,8 @@ I'm still studying C, gimme a break lmao
 4) VST3 Automations:
    Automations are indeed in the software but they dont work with VST3s yet
 
+5) Not Enough FX lines on mixer channels
+
 
 # Reccomended VST3s
 
