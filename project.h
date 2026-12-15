@@ -117,16 +117,16 @@ static void jPeaks(const char *seq, const char *req, void *arg) {
     strcpy(w, "]"); webview_return(view, seq, 0, out);
 }
 /* esportazione: il dispositivo si ferma e il motore gira "a mano", più veloce del tempo reale */
-static char *wav_path;
-static float render_block(ma_encoder *enc) {
+static char *wav_path; static ma_encoder enc; static int enc_open; static ma_uint64 rendered;
+static float render_block(int n, int write) {
     static float buf[BLOCK * 2]; float top = 0;
-    audio(&dev, buf, NULL, BLOCK);
-    for (int i = 0; i < BLOCK * 2; i++) if (fabsf(buf[i]) > top) top = fabsf(buf[i]);
-    if (enc) ma_encoder_write_pcm_frames(enc, buf, BLOCK, NULL);
+    audio(&dev, buf, NULL, n);
+    for (int i = 0; i < n * 2; i++) if (fabsf(buf[i]) > top) top = fabsf(buf[i]);
+    if (write && enc_open) ma_encoder_write_pcm_frames(&enc, buf, n, NULL);
     return top;
 }
 static void jRenderBegin(const char *seq, const char *req, void *arg) {
-    (void)req; (void)arg;
+    (void)req; (void)arg; int ok = 0;
     g_free(wav_path);
     GtkWidget *d = gtk_file_chooser_dialog_new("Esporta audio", NULL, GTK_FILE_CHOOSER_ACTION_SAVE,
         "Annulla", GTK_RESPONSE_CANCEL, "Esporta", GTK_RESPONSE_ACCEPT, NULL);
@@ -137,25 +137,81 @@ static void jRenderBegin(const char *seq, const char *req, void *arg) {
     if (wav_path) {
         ma_device_stop(&dev);
         for (int i = 0; i < nq; i++) q[i].at = now; /* restano solo i note off */
-        for (int i = 0; i < (int)(2 * rate) / BLOCK; i++) render_block(NULL); /* scarica le code */
+        for (int i = 0; i < (int)(2 * rate) / BLOCK; i++) render_block(BLOCK, 0); /* scarica le code */
         nq = 0; memset(voice, 0, sizeof voice);
+        ma_encoder_config cfg = ma_encoder_config_init(ma_encoding_format_wav, ma_format_f32, 2, (ma_uint32)rate);
+        enc_open = ok = ma_encoder_init_file(wav_path, &cfg, &enc) == MA_SUCCESS; rendered = 0;
+        if (!ok) ma_device_start(&dev);
     }
-    webview_return(view, seq, 0, wav_path ? "true" : "false");
+    webview_return(view, seq, 0, ok ? "true" : "false");
+}
+/* produce audio fino al secondo indicato (tempo del brano) */
+static void jRenderTo(const char *seq, const char *req, void *arg) {
+    (void)arg; double t = 0;
+    if (enc_open && sscanf(req, "[%lf]", &t) == 1) {
+        ma_uint64 target = (ma_uint64)(t * rate + .5);
+        while (rendered < target) {
+            int n = target - rendered > BLOCK ? BLOCK : (int)(target - rendered);
+            render_block(n, 1); rendered += n;
+        }
+    }
+    webview_return(view, seq, 0, "");
 }
 static void jRenderEnd(const char *seq, const char *req, void *arg) {
-    (void)arg; double secs = 0; int ok = 0; ma_encoder enc;
-    ma_encoder_config cfg = ma_encoder_config_init(ma_encoding_format_wav, ma_format_f32, 2, (ma_uint32)rate);
-    if (wav_path && sscanf(req, "[%lf]", &secs) == 1 && secs > 0 && ma_encoder_init_file(wav_path, &cfg, &enc) == MA_SUCCESS) {
-        long blocks = (long)(secs * rate / BLOCK) + 1;
-        for (long i = 0; i < blocks; i++) render_block(&enc);
-        /* coda di riverberi e rilasci: fino al silenzio, al massimo 10 secondi */
+    (void)req; (void)arg; int ok = enc_open;
+    if (enc_open) { /* coda di riverberi e rilasci: fino al silenzio, al massimo 10 secondi */
         int quiet = 0;
-        for (long i = 0; i < (long)(10 * rate / BLOCK) && quiet < 50; i++) quiet = render_block(&enc) < 0.0001f ? quiet + 1 : 0;
-        ma_encoder_uninit(&enc); ok = 1;
+        for (long i = 0; i < (long)(10 * rate / BLOCK) && quiet < 50; i++) quiet = render_block(BLOCK, 1) < 0.0001f ? quiet + 1 : 0;
+        ma_encoder_uninit(&enc); enc_open = 0;
+        nq = 0; memset(voice, 0, sizeof voice); ma_device_start(&dev);
     }
-    nq = 0; memset(voice, 0, sizeof voice);
-    ma_device_start(&dev);
     webview_return(view, seq, 0, ok ? "true" : "false");
+}
+/* parametri automatizzabili di un plugin: [[id,"nome"],...] */
+static void jParams(const char *seq, const char *req, void *arg) {
+    (void)arg; int n, j; Plug *p = NULL; char *out = strdup("[]");
+    if (sscanf(req, "[%d,%d]", &n, &j) == 2) p = at(n, j);
+    if (p && p->ed && p->ed->ctl) {
+        struct Steinberg_Vst_IEditController *c = p->ed->ctl;
+        int count = c->lpVtbl->getParameterCount(c); if (count > 3000) count = 3000;
+        char *w = out = realloc(out, (size_t)count * 160 + 8); *w++ = '[';
+        for (int i = 0; i < count; i++) {
+            struct Steinberg_Vst_ParameterInfo pi; memset(&pi, 0, sizeof pi);
+            if (c->lpVtbl->getParameterInfo(c, i, &pi) != 0 || !(pi.flags & 1) || (pi.flags & 2)) continue;
+            char *u = g_utf16_to_utf8((const gunichar2*)pi.title, -1, NULL, NULL, NULL); if (!u) continue;
+            for (char *k = u; *k; k++) if (*k == '"' || *k == '\\' || (unsigned char)*k < 32) *k = ' ';
+            if (strlen(u) > 100) u[100] = 0;
+            w += sprintf(w, "%s[%u,\"%s\"]", w[-1] == '[' ? "" : ",", (unsigned)pi.id, u); g_free(u);
+        }
+        strcpy(w, "]");
+    }
+    webview_return(view, seq, 0, out); free(out);
+}
+/* [n,j] -> [id,"nome"] se l'ultimo parametro toccato appartiene a quel plugin, altrimenti null */
+static void jLast(const char *seq, const char *req, void *arg) {
+    (void)arg; int n, j; Plug *p = NULL; char out[300] = "null";
+    if (sscanf(req, "[%d,%d]", &n, &j) == 2) p = at(n, j);
+    if (p && p->ed && p->ed->ctl && last_ed == p->ed) {
+        struct Steinberg_Vst_IEditController *c = p->ed->ctl; int count = c->lpVtbl->getParameterCount(c);
+        for (int i = 0; i < count; i++) {
+            struct Steinberg_Vst_ParameterInfo pi; memset(&pi, 0, sizeof pi);
+            if (c->lpVtbl->getParameterInfo(c, i, &pi) != 0 || pi.id != last_id) continue;
+            char *u = g_utf16_to_utf8((const gunichar2*)pi.title, -1, NULL, NULL, NULL);
+            if (u) { for (char *k = u; *k; k++) if (*k == '"' || *k == '\\' || (unsigned char)*k < 32) *k = ' '; if (strlen(u) > 100) u[100] = 0;
+                     snprintf(out, sizeof out, "[%u,\"%s\"]", (unsigned)pi.id, u); g_free(u); }
+            break;
+        }
+    }
+    webview_return(view, seq, 0, out);
+}
+static void jParam(const char *seq, const char *req, void *arg) {
+    (void)arg; int n, j; unsigned id; double v; Plug *p = NULL;
+    if (sscanf(req, "[%d,%d,%u,%lf]", &n, &j, &id, &v) == 4) p = at(n, j);
+    if (p && p->ed && p->ed->ctl) { void *keep = last_ed; unsigned keepid = last_id; /* l'interfaccia del plugin si aggiorna, il processore riceve il valore */
+        p->ed->ctl->lpVtbl->setParamNormalized(p->ed->ctl, id, v < 0 ? 0 : v > 1 ? 1 : v);
+        h_perform(p->ed, id, v); last_ed = keep; last_id = keepid; /* l'automazione non conta come "toccato" */
+    }
+    webview_return(view, seq, 0, "");
 }
 /* file trascinati: la webview proverebbe ad aprirli, li importiamo invece come campioni */
 #include <webkit2/webkit2.h>
@@ -228,7 +284,8 @@ static void bind_project(void) {
     g_signal_add_emission_hook(g_signal_lookup("drag-drop", GTK_TYPE_WIDGET), 0, on_drag_drop, web, NULL);
     g_signal_connect(webview_get_native_handle(view, WEBVIEW_NATIVE_HANDLE_KIND_BROWSER_CONTROLLER), "decide-policy", G_CALLBACK(on_policy), NULL);
     webview_bind(view, "nDrop", jDrop, NULL);
-    webview_bind(view, "nRenderBegin", jRenderBegin, NULL); webview_bind(view, "nRenderEnd", jRenderEnd, NULL);
+    webview_bind(view, "nRenderBegin", jRenderBegin, NULL); webview_bind(view, "nRenderTo", jRenderTo, NULL);
+    webview_bind(view, "nParams", jParams, NULL); webview_bind(view, "nLast", jLast, NULL); webview_bind(view, "nParam", jParam, NULL); webview_bind(view, "nRenderEnd", jRenderEnd, NULL);
     webview_bind(view, "nPeaks", jPeaks, NULL);
     webview_bind(view, "nSample", jSample, NULL); webview_bind(view, "nPlay", jPlay, NULL);
     webview_bind(view, "nState", jState, NULL); webview_bind(view, "nSetState", jSetState, NULL);

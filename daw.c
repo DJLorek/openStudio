@@ -12,6 +12,9 @@ typedef struct Steinberg_PClassInfo Steinberg_PClassInfo;
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(__SSE2__) || defined(__x86_64__) || defined(_M_X64)
+#include <xmmintrin.h>
+#endif
 #ifdef _WIN32
 #include <windows.h>
 #define DLOPEN(p) ((void*)LoadLibraryA(p))
@@ -109,17 +112,56 @@ static float peak[TRACKS]; /* picco per canale, per i misuratori */
 static Smp smp[512]; static int nsmp; static Voice voice[VOICES];
 static ma_device dev;
 
+#define FADE 64 /* campioni di dissolvenza su inizio, fine e stop dei campioni: niente click */
+/* guadagni realmente applicati (raggiungono il valore richiesto con una rampa, niente "zipper noise") */
+static float a_tcur[TRACKS][2], a_scur[SLOTS][2];
+static char a_tset[TRACKS], a_sset[SLOTS], a_used[TRACKS], a_dirty[TRACKS];
+
+/* i numeri denormali fanno impennare la CPU (code di riverberi, filtri): li azzera la CPU stessa */
+static inline void a_nodenormals(void) {
+#if defined(__SSE2__) || defined(__x86_64__) || defined(_M_X64)
+    _mm_setcsr(_mm_getcsr() | 0x8040);
+#elif defined(__aarch64__)
+    unsigned long long c; __asm__ volatile("mrs %0, fpcr" : "=r"(c)); c |= 1ull << 24; __asm__ volatile("msr fpcr, %0" :: "r"(c));
+#endif
+}
+/* limitatore morbido sull'uscita: sotto 0.8 e' trasparente, sopra tende a 1.0 senza clippare di netto */
+static inline float a_soft(float x) {
+    if (!isfinite(x)) return 0;
+    float a = fabsf(x);
+    if (a <= 0.8f) return x;
+    return copysignf(0.8f + 0.2f * tanhf((a - 0.8f) * 5.0f), x);
+}
+/* gli eventi VST3 vanno consegnati in ordine di tempo; a pari tempo prima i note-off */
+static void a_sort(Events *e) {
+    for (int i = 1; i < e->n; i++) {
+        Steinberg_Vst_Event x = e->ev[i]; int j = i - 1;
+        int xo = x.type == Steinberg_Vst_Event_EventTypes_kNoteOffEvent;
+        while (j >= 0) {
+            Steinberg_Vst_Event *y = &e->ev[j];
+            int yo = y->type == Steinberg_Vst_Event_EventTypes_kNoteOffEvent;
+            if (y->sampleOffset < x.sampleOffset || (y->sampleOffset == x.sampleOffset && (yo || !xo))) break;
+            e->ev[j + 1] = *y; j--;
+        }
+        e->ev[j + 1] = x;
+    }
+}
+
 static void audio(ma_device *d, void *out, const void *in, ma_uint32 frames) {
     (void)d; (void)in;
+    a_nodenormals();
     float *mix = out; static float tmp[2][BLOCK]; static Events none = { &evtbl, {{0}}, 0 };
     ma_spinlock_lock(&lock);
     for (ma_uint32 done = 0; done < frames; ) {
         int n = frames - done > BLOCK ? BLOCK : (int)(frames - done);
         for (int i = 0; i < nslots; i++) slot[i].ev.n = 0;
-        int keep = 0;
-        for (int i = 0; i < nq; i++) {
-            Note x = q[i]; Slot *s = find(x.id);
-            if (x.at >= now + n || !s || s->ev.n == 128) { q[keep++] = x; continue; }
+        /* coda note: prima il test sul tempo (economico), poi la ricerca dello slot; le note consumate
+           vengono tolte scambiandole con l'ultima, senza riscrivere tutta la coda a ogni blocco */
+        for (int i = 0; i < nq; ) {
+            Note x = q[i];
+            if (x.at >= now + n) { i++; continue; }
+            Slot *s = find(x.id);
+            if (!s || s->ev.n == 128) { i++; continue; }
             Steinberg_Vst_Event *e = &s->ev.ev[s->ev.n++]; memset(e, 0, sizeof *e);
             e->sampleOffset = x.at > now ? (int)(x.at - now) : 0;
             if (x.on) {
@@ -132,40 +174,73 @@ static void audio(ma_device *d, void *out, const void *in, ma_uint32 frames) {
                 e->Steinberg_Vst_Event_noteOff.pitch = (Steinberg_int16)x.pitch;
                 e->Steinberg_Vst_Event_noteOff.noteId = -1;
             }
+            q[i] = q[--nq];
         }
-        nq = keep;
-        memset(tbus, 0, sizeof tbus);
+        for (int i = 0; i < nslots; i++) if (slot[i].ev.n > 1) a_sort(&slot[i].ev);
+        /* azzera solo i bus toccati nel blocco precedente, non tutti e 64 */
+        for (int t = 0; t < TRACKS; t++) {
+            if (a_dirty[t]) { memset(tbus[t], 0, sizeof tbus[t]); a_dirty[t] = 0; }
+            a_used[t] = 0;
+        }
         for (int i = 0; i < VOICES; i++) {
             Voice *v = &voice[i]; if (!v->on || v->at >= now + n) continue;
-            float *pcm = smp[v->smp].pcm;
-            for (int f = 0; f < n; f++) {
-                if (now + f < v->at) continue;
+            const Smp *S = &smp[v->smp]; const float *pcm = S->pcm;
+            int tr = (unsigned)v->track < TRACKS ? v->track : 0;
+            int f0 = v->at > now ? (int)(v->at - now) : 0;
+            double lim = v->end < (double)(S->frames - 1) ? v->end : (double)(S->frames - 1);
+            double rem = v->speed > 0 ? (lim - v->pos) / v->speed : 1e18; /* campioni che mancano alla fine */
+            float (*bus)[BLOCK] = tbus[tr];
+            a_used[tr] = a_dirty[tr] = 1;
+            for (int f = f0; f < n; f++) {
                 ma_uint64 k = (ma_uint64)v->pos;
-                if (v->pos >= v->end || k + 1 >= smp[v->smp].frames) { v->on = 0; break; }
-                float a = (float)(v->pos - k);
-                tbus[v->track][0][f] += (pcm[2*k] + a * (pcm[2*k+2] - pcm[2*k])) * v->l;
-                tbus[v->track][1][f] += (pcm[2*k+1] + a * (pcm[2*k+3] - pcm[2*k+1])) * v->r;
+                if (v->pos >= v->end || k + 1 >= S->frames) { v->on = 0; break; }
+                float a = (float)(v->pos - k), g = 1;
+                ma_uint64 age = now + f - v->at;               /* dissolvenza in entrata */
+                if (age < FADE) g = (float)age / FADE;
+                double left = rem - (f - f0);                  /* ...e in uscita */
+                if (left < FADE) g *= left > 0 ? (float)(left / FADE) : 0;
+                bus[0][f] += (pcm[2*k] + a * (pcm[2*k+2] - pcm[2*k])) * v->l * g;
+                bus[1][f] += (pcm[2*k+1] + a * (pcm[2*k+3] - pcm[2*k+1])) * v->r * g;
                 v->pos += v->speed;
             }
         }
         for (int i = 0; i < nslots; i++) {
             Slot *s = &slot[i]; if (!s->p.proc) continue;
+            int tr = (unsigned)s->track < TRACKS ? s->track : 0;
+            if (!a_sset[i]) { a_scur[i][0] = s->l; a_scur[i][1] = s->r; a_sset[i] = 1; }
             run(&s->p, &s->ev, NULL, tmp, n);
+            float gl = a_scur[i][0], gr = a_scur[i][1], dl = (s->l - gl) / n, dr = (s->r - gr) / n;
+            a_used[tr] = a_dirty[tr] = 1;
             for (int f = 0; f < n; f++) {
-                tbus[s->track][0][f] += tmp[0][f] * s->l;
-                tbus[s->track][1][f] += tmp[1][f] * s->r;
+                gl += dl; gr += dr;
+                tbus[tr][0][f] += tmp[0][f] * gl;
+                tbus[tr][1][f] += tmp[1][f] * gr;
             }
+            a_scur[i][0] = s->l; a_scur[i][1] = s->r;
         }
         for (int k = 1; k <= TRACKS; k++) {
             int t = k % TRACKS; /* il master (0) per ultimo */
+            int hasfx = 0; for (int j = 0; j < FX; j++) hasfx |= fx[t][j].proc != NULL;
+            if (t && !a_used[t] && !hasfx) continue; /* traccia vuota e senza effetti: niente da fare */
+            a_dirty[t] = 1;
             for (int j = 0; j < FX; j++) if (fx[t][j].proc) {
                 run(&fx[t][j], &none, tbus[t], tmp, n);
                 memcpy(tbus[t], tmp, sizeof tmp);
             }
-            for (int f = 0; f < n; f++) for (int h = 0; h < 2; h++) {
-                float v = fabsf(tbus[t][h][f] * tgain[t][h]); if (v > peak[t]) peak[t] = v;
-                if (t) tbus[0][h][f] += tbus[t][h][f] * tgain[t][h];
-                else mix[2*(done+f)+h] = tbus[0][h][f] * tgain[0][h];
+            if (!a_tset[t]) { a_tcur[t][0] = tgain[t][0]; a_tcur[t][1] = tgain[t][1]; a_tset[t] = 1; }
+            if (t) a_used[0] = a_dirty[0] = 1;
+            for (int h = 0; h < 2; h++) {
+                float g = a_tcur[t][h], tgt = tgain[t][h], st = (tgt - g) / n, pk = 0;
+                for (int f = 0; f < n; f++) {
+                    g += st;
+                    float v = tbus[t][h][f]; if (!isfinite(v)) v = 0; /* un plugin che sbaglia non deve rovinare tutto */
+                    v *= g;
+                    float m = fabsf(v); if (m > pk) pk = m;
+                    if (t) tbus[0][h][f] += v;
+                    else mix[2*(done+f)+h] = a_soft(v);
+                }
+                if (pk > peak[t]) peak[t] = pk;
+                a_tcur[t][h] = tgt;
             }
         }
         done += n; now += n;
@@ -307,9 +382,10 @@ static void jNote(const char *seq, const char *req, void *arg) {
     if (sscanf(req, "[%d,%d,%lf,%lf]", &id, &pitch, &delay, &dur) == 4) {
         ma_spinlock_lock(&lock);
         if (nq + 2 <= QMAX) {
-            ma_uint64 at = now + (ma_uint64)(delay * rate);
+            if (!(delay > 0)) delay = 0;                     /* un ritardo negativo diventava un numero enorme */
+            ma_uint64 at = now + (ma_uint64)(delay * rate), len = dur > 0 ? (ma_uint64)(dur * rate) : 0;
             q[nq++] = (Note){ at, id, pitch, 1 };
-            q[nq++] = (Note){ at + (ma_uint64)(dur * rate), id, pitch, 0 };
+            q[nq++] = (Note){ at + (len ? len : 1), id, pitch, 0 };   /* il note-off segue sempre il note-on */
         }
         ma_spinlock_unlock(&lock);
     }
@@ -329,7 +405,11 @@ static void jStop(const char *seq, const char *req, void *arg) {
     ma_spinlock_lock(&lock);
     for (int i = 0; i < nq; i++) if (!q[i].on) { q[i].at = now; q[keep++] = q[i]; }
     nq = keep;
-    memset(voice, 0, sizeof voice);
+    for (int i = 0; i < VOICES; i++) {                      /* niente taglio netto (click): sfuma in FADE campioni */
+        Voice *v = &voice[i]; if (!v->on) continue;
+        if (v->at > now || !(v->speed > 0)) { v->on = 0; continue; }
+        double e = v->pos + v->speed * FADE; if (e < v->end) v->end = e;
+    }
     ma_spinlock_unlock(&lock);
     webview_return(view, seq, 0, "");
 }
@@ -348,6 +428,7 @@ int main(int argc, char **argv) {
     ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
     cfg.playback.format = ma_format_f32; cfg.playback.channels = 2;
     cfg.sampleRate = 48000; cfg.dataCallback = audio;
+    cfg.periodSizeInFrames = 1024; cfg.periods = 3; /* ~64 ms: margine contro gli underrun (era ~10 ms) */
     if (ma_device_init(NULL, &cfg, &dev) != MA_SUCCESS) { puts("nessun dispositivo audio"); return 1; }
     rate = dev.sampleRate;
     gdk_set_allowed_backends("x11"); /* i VST3 Linux richiedono X11 */
@@ -365,7 +446,7 @@ int main(int argc, char **argv) {
     bind_project();
     webview_navigate(view, url);
     ma_device_start(&dev);
-    fputs("daw build 15 (con interfacce plugin)\n", stderr);
+    fputs("daw build 17 (con interfacce plugin)\n", stderr);
     webview_run(view);
     ma_device_uninit(&dev); webview_destroy(view);
     return 0;

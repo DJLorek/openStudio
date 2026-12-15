@@ -112,10 +112,11 @@ static Steinberg_tresult hc_create(void *s, const char *cid, const char *iid, vo
 static struct Steinberg_Vst_IHostApplicationVtbl hcvt = { hc_qi, ref, ref, (void*)hc_name, (void*)hc_create };
 static struct { struct Steinberg_Vst_IHostApplicationVtbl *v; } hostctx = { &hcvt };
 
+static void *last_ed; static unsigned last_id; /* ultimo parametro toccato */
 /* modifiche dalla GUI -> processore */
 static Steinberg_tresult h_edit(void *s) { (void)s; return 0; }
 static Steinberg_tresult h_perform(void *s, Steinberg_Vst_ParamID id, double v) {
-    Ed *e = s; ma_spinlock_lock(&e->plock);
+    Ed *e = s; last_ed = e; last_id = id; ma_spinlock_lock(&e->plock);
     int i = 0; while (i < e->n && e->id[i] != id) i++;
     if (i < 64) { e->id[i] = id; e->val[i] = v; if (i == e->n) e->n++; }
     ma_spinlock_unlock(&e->plock); return 0;
