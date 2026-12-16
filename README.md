@@ -127,11 +127,11 @@ Then you may open the program with the command ./daw "$PWD/ui.html" ,and if you 
 
 ## Automating the startup
 
+(this command isnt necessary if you already have nano or another text editor) pacman -S nano
+
 cd build
 
-touch start.sh
-
-nano start.sh 
+nano start.sh (opens and/or creates a file named start.sh)
 
 ./daw "$PWD/ui.html" (write the command in the text editor)
 
