@@ -135,7 +135,7 @@ cd build
 
 touch start.sh
 
-nano start.sh (write the code in the text editor)
+nano start.sh (write the command in the text editor)
 
 Ctrl+S (save)
 
