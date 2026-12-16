@@ -8,7 +8,7 @@
 
 ## Dependencies
 
-- x11 (for VST3 integration)
+- x11
 - webkit2gtk-4.1
 - miniaudio
 - vst3c
