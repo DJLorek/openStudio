@@ -89,7 +89,7 @@ I'm still studying C, gimme a break lmao
 
 # Installation
 
-The Released build is already compiled, however if you clone the repo you can just do this:
+The Release build is already compiled, however if you clone the repo you can just do this:
 
 You may need to download webkit2gtk-4.1:
 
