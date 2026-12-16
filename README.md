@@ -61,8 +61,9 @@ Important mention, the writing of this DAW is AI Assisted.
 
 1) Internal Window Manager: openStudio has been using a internal window manager (js + HTML + css) since i've opened this repository however, while this probably simplifies ui and backend communication, it slows down the software a bit too much.
 I'll probably switch to the more standard and stable option which is using x11 or Wayland.
+
 NOTE TO SELF: I was testing it in distrobox because steamdeck compiling is a little bit broken, this solution doesnt use enough memory.
-              If you exectue the program directly on the distro of choice then it seems to run a lot better.
+If you execute the program directly on the distro of choice then it seems to run a lot better.
 
 
 3) Name Conflict:
