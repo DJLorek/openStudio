@@ -86,3 +86,64 @@ I'm still studying C, gimme a break lmao
   - ZL Equalizer 2
   - SurgeXT
   - SurgeFX
+
+# Installation
+
+The Released build is already compiled, however if you clone the repo you can just do this:
+
+You may need to download webkit2gtk-4.1:
+
+pacman -S webkit2gtk-4.1 command (Arch based systems)
+if you work on SteamOS you may need to disable read-only filesystem through the terminal, regenerate pacman arch-holo keys and then you may apply the command
+
+dnf install webkit2gtk4.1-devel for (Fedora based systems)
+
+apt install libwebkit2gtk-4.1-dev (Debian based systems)
+
+When you've got the library you can finally compile the software
+You'll need cmake:
+
+pacman -S cmake (Arch based systems)
+
+dnf install cmake (Fedora based systems)
+
+apt install cmake (Debian based systems)
+
+To compile the software you need to build it.
+
+Open a terminal window in the folder where you clone the repo and then do:
+
+cmake -B build (the argument "build" creates a new folder called build)
+it will create the necessary files to finalize the compilation
+
+cmake --build build -j4 (Needed to actually get an appImage)
+
+If the folder ~/build doesnt have all the files of the parent folder then you need to move them in there
+
+chmod +x daw (enables the execution of the file)
+
+Then you may open the program with the command ./daw "$PWD/ui.html" ,and if you want you can create a start.sh file with the command in it to automate the command.
+
+## Automating the startup
+
+touch start.sh
+
+nano start.sh (write the code in the text editor)
+
+Ctrl+S (save)
+
+Ctrl+X (close the editor)
+
+chmod +x start.sh (enables the execution of the file)
+chmod +x daw (enables the execution of the file)
+
+
+
+
+
+
+
+
+
+
+
