@@ -94,6 +94,7 @@ The Released build is already compiled, however if you clone the repo you can ju
 You may need to download webkit2gtk-4.1:
 
 pacman -S webkit2gtk-4.1 command (Arch based systems)
+NOTE:
 if you work on SteamOS you may need to disable read-only filesystem through the terminal, regenerate pacman arch-holo keys and then you may apply the command
 
 dnf install webkit2gtk4.1-devel for (Fedora based systems)
