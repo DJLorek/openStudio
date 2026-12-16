@@ -135,7 +135,9 @@ cd build
 
 touch start.sh
 
-nano start.sh (write the command in the text editor)
+nano start.sh 
+
+./daw "$PWD/ui.html" (write the command in the text editor)
 
 Ctrl+S (save)
 
