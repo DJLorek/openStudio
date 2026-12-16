@@ -140,6 +140,7 @@ Ctrl+S (save)
 Ctrl+X (close the editor)
 
 chmod +x start.sh (enables the execution of the file)
+
 chmod +x daw (enables the execution of the file)
 
 
