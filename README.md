@@ -83,7 +83,7 @@ I'm still studying C, gimme a break lmao
 7) Drag and Drop Samples From the OS doesnt work:
    Difficult Fix
 
-# Reccomended VST3s
+### Reccomended VST3s
 
   - Serum 2
   - ZL Equalizer 2
