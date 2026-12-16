@@ -10,12 +10,7 @@
 
 - x11
 - webkit2gtk-4.1
-- miniaudio
-- vst3c
-- webview  
-- cmake (for compilation purposes)
-- cmake dependencies
-- DM Sans font (Google Fonts)
+- cmake (if you need to compile it)
 
 ## About this project
 Hi! 
