@@ -89,7 +89,7 @@ I'm still studying C, gimme a break lmao
   - SurgeXT
   - SurgeFX
 
-# Installation
+# Compilation
 
 The Release build is already compiled, however if you clone the repo you can just do this:
 
