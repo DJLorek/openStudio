@@ -61,23 +61,25 @@ Important mention, the writing of this DAW is AI Assisted.
 
 1) Internal Window Manager: openStudio has been using a internal window manager (js + HTML + css) since i've opened this repository however, while this probably simplifies ui and backend communication, it slows down the software a bit too much.
 I'll probably switch to the more standard and stable option which is using x11 or Wayland.
+NOTE TO SELF: I was testing it in distrobox because steamdeck compiling is a little bit broken, this solution doesnt use enough memory.
+              If you exectue the program directly on the distro of choice then it seems to run a lot better.
 
 
-2) Name Conflict:
+3) Name Conflict:
 I've come to the realization that this name is currently being used for another project so i'll probably change it whenever I come up with a better one
 
-3) Poor Code Organization:
+4) Poor Code Organization:
 I'm still studying C, gimme a break lmao
 
 
-4) VST3 Automations:
+5) VST3 Automations:
    Automations are indeed in the software but they dont work with VST3s yet.
    Complicated Fix
 
-5) Not Enough FX lines on mixer channels:
+6) Not Enough FX lines on mixer channels:
    Easy fix
 
-6) Drag and Drop Samples From the OS doesnt work:
+7) Drag and Drop Samples From the OS doesnt work:
    Difficult Fix
 
 # Reccomended VST3s
