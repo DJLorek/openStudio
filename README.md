@@ -120,7 +120,7 @@ Open a terminal window in the folder where you clone the repo and then do:
 cmake -B build (the argument "build" creates a new folder called build)
 it will create the necessary files to finalize the compilation
 
-cmake --build build -j4 (Needed to actually get an appImage)
+cmake --build build -j4 (Needed to actually get an executable)
 
 If the folder ~/build doesnt have all the files of the parent folder then you need to move them in there
 
