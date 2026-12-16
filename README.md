@@ -121,11 +121,15 @@ cmake --build build -j4 (Needed to actually get an appImage)
 
 If the folder ~/build doesnt have all the files of the parent folder then you need to move them in there
 
+cd build
+
 chmod +x daw (enables the execution of the file)
 
 Then you may open the program with the command ./daw "$PWD/ui.html" ,and if you want you can create a start.sh file with the command in it to automate the command.
 
 ## Automating the startup
+
+cd build
 
 touch start.sh
 
