@@ -11,6 +11,7 @@
 - x11
 - webkit2gtk-4.1
 - cmake (if you need to compile it)
+- other dependencies that cmake will autodownload if you compile the repo directly
 
 ## About this project
 Hi! 
