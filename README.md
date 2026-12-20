@@ -128,7 +128,16 @@ Then you may open the program with the command ./daw "$PWD/ui.html" ,and if you 
 
 ## Automating the startup
 
-pacman -S nano (this command isnt necessary if you already have nano or another text editor)
+pacman -S nano 
+(for Arch based distros)
+(this command isnt necessary if you already have nano or another text editor)
+
+dnf install nano
+(for Fedora based systems)
+
+apt install nano
+(for Debian based systems)
+
 
 cd build
 
